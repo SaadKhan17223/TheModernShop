@@ -96,3 +96,38 @@ test("search, product page, cart and checkout work like a normal shop", async ({
   await page.getByLabel("Full name").fill("Test Shopper"); await page.getByLabel("Mobile number").fill("0300 1234567"); await page.getByLabel("Address").fill("House 1, Street 2"); await page.getByLabel("City").fill("Karachi"); await page.getByRole("button", { name: "Place order" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed"); await expect(page.locator(".done .sum b")).toHaveText("Rs 1,350"); await expect(page.locator(".cart-btn b")).toHaveText("0");
 });
+
+// ───────── Gifts and bouquets ─────────
+const gift = (pid: string, i: number) => ({ uid: `g${i}`, pid, x: 0, y: 0, z: 0, rot: 0, scale: 1 });
+const GIFTS = ["red-rose-single-stem", "pink-rose-single-stem", "brown-teddy-bear-33-cm", "swiss-milk-chocolate-bar-100-g"].map(gift);
+async function bouquetTab(page: Page, isMobile: boolean) { if (isMobile) await page.locator(".basket-btn.custom").click(); await page.getByRole("tab", { name: "Bouquet" }).click(); }
+
+test("bouquets stay locked for an empty or mixed basket", async ({ page, isMobile }) => {
+  await seed(page, [...GIFTS, vase]); await open(page); await expect(page.getByRole("button", { name: "Make a bouquet" })).toHaveCount(0); await bouquetTab(page, isMobile);
+  await expect(page.getByRole("radio", { name: "Paper cone" })).toBeDisabled(); await expect(page.locator(".lock")).toContainText("the 1 item that isn't a gift");
+  await page.evaluate(() => localStorage.setItem("modern-shop", JSON.stringify({ state: { items: [], look: { variant: "vase" } }, version: 1 }))); await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); await bouquetTab(page, isMobile);
+  await expect(page.getByRole("radio", { name: "Glass vase" })).toBeDisabled(); await expect(page.getByRole("img", { name: "An empty basket" })).toBeVisible();
+});
+test("all gifts unlock bouquets, and the choice is remembered", async ({ page, isMobile }) => {
+  await seed(page, GIFTS); await open(page); await page.getByRole("button", { name: "Make a bouquet" }).click(); await expect(page.getByRole("img", { name: "Your bouquet with 4 items" })).toBeVisible();
+  await bouquetTab(page, isMobile); await page.getByRole("radio", { name: "Hat box" }).click(); await page.getByRole("tab", { name: "Arrange" }).click(); await page.getByRole("radio", { name: "Fan" }).click();
+  await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect((await saved(page)).look).toMatchObject({ variant: "hatbox", mode: "showcase" });
+});
+test("adding something that isn't a gift moves everything back to the last basket, with undo", async ({ page, isMobile }) => {
+  await seed(page, GIFTS, { variant: "cone", basket: { variant: "crate", color: 1 } }); await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
+  await page.locator(".ticket-add").nth(1).evaluate((e: HTMLElement) => e.click()); await expect(page.locator(".toast")).toContainText("gifts only"); expect((await saved(page)).look).toMatchObject({ variant: "crate", mode: "rows" });
+  await page.getByRole("button", { name: "Undo" }).click(); expect((await saved(page)).look.variant).toBe("cone"); expect((await saved(page)).items).toHaveLength(4);
+});
+test("taking out the last non-gift unlocks bouquets", async ({ page }) => {
+  await seed(page, [...GIFTS, vase]); await page.goto("/cart"); await page.waitForSelector("#loader", { state: "detached" }); await page.getByRole("button", { name: /Remove Round ceramic vase/ }).click(); await page.locator(".logo").click(); await expect(page.getByRole("button", { name: "Make a bouquet" })).toBeVisible();
+});
+test("gifts can be placed by hand in a bouquet and dragged out", async ({ page, isMobile }) => {
+  await seed(page, [{ ...GIFTS[0], y: 0.4, z: 0.3 }, { ...GIFTS[1], x: -0.9, y: 0.2, z: 0.3 }], { variant: "handtied", mode: "free" }); await open(page); await page.waitForTimeout(900);
+  const b = (await page.locator(".basket").boundingBox())!, from = { x: b.x + b.width / 2, y: b.y + b.height * 0.42 }; await drag(page, from, { x: from.x + 45, y: from.y - 25 }, isMobile);
+  let s = await saved(page); expect(s.items).toHaveLength(2); expect(s.items[0].x).toBeGreaterThan(0.2); expect(s.items[0].y).toBeGreaterThan(0.45);
+  const up = await onShelf(page); await page.waitForTimeout(400); await drag(page, { x: from.x + 45, y: from.y - 25 }, { x: up.x, y: up.y }, isMobile); s = await saved(page); expect(s.items).toHaveLength(1);
+});
+test("gifts can be narrowed to flowers", async ({ page, isMobile }) => {
+  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Gifts", exact: true }).click(); else await page.locator(".side").getByRole("button", { name: /Gifts/ }).click();
+  await page.getByRole("button", { name: "Flowers", exact: true }).click(); await expect(page.locator(".shelf")).toHaveAttribute("aria-label", "Gifts, 12 products");
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { byId } from "../catalog";
+import { isBouquet } from "../config/basket";
 import { arrange, type Item } from "../basket3d/layout";
 import { BasketStage } from "../basket3d/stage";
 import { live, startDrag } from "../drag";
@@ -47,7 +48,7 @@ export default function BasketCanvas({ items, look, interactive = false, onReady
   const chosen = selected && items.find((i) => i.uid === selected), name = chosen && byId(chosen.pid)?.name;
   return (
     <div className="basket-canvas">
-      <canvas ref={canvas} role="img" aria-label={items.length ? `Your basket with ${items.length} item${items.length > 1 ? "s" : ""}` : "An empty basket"} />
+      <canvas ref={canvas} role="img" aria-label={items.length ? `Your ${isBouquet(look.variant) ? "bouquet" : "basket"} with ${items.length} item${items.length > 1 ? "s" : ""}` : "An empty basket"} />
       {failed && <p className="no-3d">This browser can't draw the 3D basket. Your items are still saved in the list.</p>}
       {chosen && <div className="item-bar" ref={bar} role="toolbar" aria-label={`Adjust ${name}`}>
         <button type="button" onClick={() => tweak(chosen.uid, { rot: -12 })} aria-label="Tilt left"><Icon n="turnl" s={18} /><span>Tilt left</span></button>

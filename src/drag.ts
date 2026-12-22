@@ -3,7 +3,8 @@ import { create } from "zustand";
 import { useShop } from "./store";
 import type { BasketStage } from "./basket3d/stage";
 import type { Placed } from "./basket3d/layout";
-import { dims } from "./basket3d/layout";
+import { bouquetDims, dims } from "./basket3d/layout";
+import { isBouquet } from "./config/basket";
 
 export type Drag = { pid: string; uid: string | null; x: number; y: number; w: number; over: boolean };
 export const useDrag = create<{ drag: Drag | null }>(() => ({ drag: null }));
@@ -23,7 +24,7 @@ export function startDrag(e: PointerEvent, pid: string, uid: string | null, widt
     const y = last.y - (touch && !uid ? 34 : 0); over = !!stage?.over(last.x, y);
     if (over && stage) {
       spot = stage.spot(last.x, y, pid, useShop.getState().look.snap, grab);
-      if (!shown) { const d = dims(pid), k = useShop.getState().look.itemSize; stage.setItems([...live.items, { uid: PREVIEW, pid, ...spot, rot: 0, scale: 1, w: d.w * k, h: d.h * k }], false); stage.hold(PREVIEW, true); shown = true; }
+      if (!shown) { const look = useShop.getState().look, d = isBouquet(look.variant) ? bouquetDims(pid) : dims(pid), k = look.itemSize; stage.setItems([...live.items, { uid: PREVIEW, pid, ...spot, rot: 0, scale: 1, w: d.w * k, h: d.h * k }], false); stage.hold(PREVIEW, true); shown = true; }
       stage.moveTo(card, spot);
     }
     if (shown) stage?.hide(card, !over);

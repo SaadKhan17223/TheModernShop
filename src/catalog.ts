@@ -1,7 +1,9 @@
-import { SHOP } from "./config/shop";
+import { GIFT_KINDS, SHOP } from "./config/shop";
 
 export type Product = {
   id: string; name: string; category: string; price: number;
+  /** Gifts only: flower, sweet or plush. */
+  kind?: string;
   /** Largest side in cm: keeps products in believable proportion to each other. */
   size: number;
   /** Photo width / height. */
@@ -36,7 +38,7 @@ export function search(q: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return PRODUCTS.map((p) => {
-    const name = p.name.toLowerCase(), rest = `${p.category} ${p.description} ${p.details.join(" ")}`.toLowerCase();
+    const name = p.name.toLowerCase(), rest = `${p.category} ${GIFT_KINDS.find((k) => k.id === p.kind)?.name ?? ""} ${p.description} ${p.details.join(" ")}`.toLowerCase();
     let score = 0;
     for (const w of words) { const s = name.startsWith(w) ? 5 : name.includes(w) ? 3 : rest.includes(w) ? 1 : 0; if (!s) return { p, score: 0 }; score += s; }
     return { p, score };

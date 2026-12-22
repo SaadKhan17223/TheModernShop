@@ -27,9 +27,15 @@ Node 22 or newer. On Vercel, use the Vite preset; `vercel.json` already handles 
 | Tap a product in the basket | Tilt, resize or remove it |
 | Drag beside the products | Turns the basket |
 
+## Bouquets
+
+When everything chosen is from the Gifts category (flowers, chocolates, teddies), the shopper can turn the basket into a bouquet: paper cone, layered wrap, hand-tied, hat box or glass vase, each in four colours. It can arrange itself (Dome, Fan, Garden) or be arranged by hand. With any other product in the basket, or nothing at all, bouquets are locked. Adding a non-gift to a bouquet moves everything back to the last basket, with undo.
+
+The rule is `canBouquet` in `src/store.ts`. Styles, colours and gift sizes are in `src/config/basket.ts`, and the arrangements are in `src/basket3d/layout.ts`.
+
 ## Add your own products
 
-1. Add a row to `catalog/products.csv`. `size_cm` is the longest side, and keeps products in proportion. Separate `details` with `;`.
+1. Add a row to `catalog/products.csv`. `size_cm` is the longest side, and keeps products in proportion. Separate `details` with `;`. Gifts also need a `kind`: `flower`, `sweet` or `plush`, which decides their place in a bouquet. `credit` is optional and appears on the Photo credits page.
 2. Put the photo in `catalog/photos/`, named after the product id, for example `red-mug.jpg`. JPG, PNG, WebP, AVIF and TIFF work, on a white or transparent background.
 3. Run `npm run catalog`.
 
@@ -55,6 +61,8 @@ To add a basket, write a builder in `src/basket3d/models.ts`, list it in `src/co
 
 ## Credits
 
-Sample product photos: [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), credited to Amazon.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Backgrounds were removed and photos cropped, resized and converted. The `source` column in `catalog/products.csv` holds each original item id. Keep the Photo credits page while you use these photos. Brand names on packaging belong to their owners.
+Flower photos: photographers from the TensorFlow flower photos set ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)) and one public domain photo from Wikimedia Commons, each named in the `credit` column and on the Photo credits page.
+
+Other sample product photos: [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), credited to Amazon.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Backgrounds were removed and photos cropped, resized and converted. The `source` column in `catalog/products.csv` holds each original item id. Keep the Photo credits page while you use these photos. Brand names on packaging belong to their owners.
 
 Fonts: Gabarito and Figtree (SIL Open Font License). 3D: three.js (MIT).

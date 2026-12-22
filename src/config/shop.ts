@@ -7,6 +7,7 @@ export const SHOP = {
 
 /** Order here is the order in the sidebar. `photo` is the product id used as the category picture. */
 export const CATEGORIES = [
+  { id: "gifts", name: "Gifts", photo: "red-rose-single-stem" },
   { id: "electronics", name: "Electronics", photo: "mini-bluetooth-speaker-red" },
   { id: "phones", name: "Phone accessories", photo: "car-phone-holder-red" },
   { id: "bags", name: "Bags", photo: "drawstring-backpack-off-white" },
@@ -29,3 +30,10 @@ export const THEMES = [
   { id: "blossom", name: "Blossom", swatch: "#f6cfda" },
   { id: "lemon", name: "Lemon", swatch: "#f7e59a" },
 ] as const;
+
+/** Groups inside Gifts. A gift's `kind` also decides its place in a bouquet. */
+export const GIFT_KINDS = [
+  { id: "flower", name: "Flowers" },
+  { id: "sweet", name: "Chocolates" },
+  { id: "plush", name: "Teddies" },
+];

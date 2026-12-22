@@ -1,7 +1,7 @@
 // The baskets. All five are built from code, so there are no model files to download.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { VariantId } from "../config/basket";
+import { isBouquet, type VariantId } from "../config/basket";
 
 type V3 = [number, number, number];
 export const H = 0.8;
@@ -134,14 +134,84 @@ function gift(hex: string) {
   const knot = new THREE.SphereGeometry(0.08, 16, 12); knot.translate(0, y + 0.02, Z + 0.1); ribbon.push(knot); g.add(merged(ribbon, satin)); return g;
 }
 
-const BUILD: Record<VariantId, (hex: string) => THREE.Group> = { wicker, market, wire, crate, gift };
+// ───────── Bouquets ─────────
+/** A satin bow: two loops, two tails and a knot. */
+function bow(y: number, z: number, s = 1) {
+  const g: THREE.BufferGeometry[] = [];
+  for (const k of [1, -1]) { const l = new THREE.TorusGeometry(0.15, 0.038, 10, 32); l.scale(1.3 * s, 0.82 * s, s); l.rotateZ(k * 0.32); l.translate(k * 0.2 * s, y + 0.05 * s, z); const t = slab(0.1 * s, 0.42 * s, 0.014, [0, 0, 0]); t.rotateZ(k * 0.24); t.translate(k * 0.12 * s, y - 0.23 * s, z); g.push(l, t); }
+  const knot = new THREE.SphereGeometry(0.08 * s, 16, 12); knot.translate(0, y + 0.02 * s, z + 0.02); g.push(knot); return g;
+}
+/** A sheet of paper rolled into an open cone: low at the front so the gifts show, tall behind them. */
+function paper(o: { r: number; front: number; back: number; ruffle?: number; points?: number; phase?: number; foot?: number; curve?: number; depth?: number }) {
+  const U = 120, V = 14, pos: number[] = [], uv: number[] = [], idx: number[] = [], depth = o.depth ?? 0.52, foot = o.foot ?? 0.1;
+  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
+    const u = (i / U) * Math.PI * 2, v = j / V, open = 0.5 + 0.5 * Math.cos(u), rim = o.back + (o.front - o.back) * open ** 0.8 + (o.points ?? 0) * Math.abs(Math.sin(u * 2.5 + (o.phase ?? 0)));
+    const r = (foot + (o.r - foot) * v ** (o.curve ?? 1.2)) * (1 + (o.ruffle ?? 0.03) * Math.sin(u * 13 + (o.phase ?? 0) * 3) * v * v);
+    pos.push(Math.sin(u) * r, v * rim, Math.cos(u) * r * depth); uv.push(i / U, v);
+  }
+  for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i, b = a + U + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Sprigs of leaves fanned out behind the gifts, so even a single rose looks finished. */
+function greenery(base: number, reach = 1.2, count = 13) {
+  const leaf = (len: number, w: number) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(w, len * 0.3, w * 0.8, len * 0.75, 0, len); s.bezierCurveTo(-w * 0.8, len * 0.75, -w, len * 0.3, 0, 0); const g = new THREE.ShapeGeometry(s, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * 0.45); g.computeVertexNormals(); return g; };
+  const light: THREE.BufferGeometry[] = [], dark: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = (-80 + (160 * i) / (count - 1)) * (Math.PI / 180), len = reach * (0.82 + ((i * 37) % 10) / 34) * (1 - Math.abs(a) * 0.1), z = -0.4 - (i % 3) * 0.02, into = i % 2 ? light : dark, tip: V3 = [Math.sin(a) * len, base - 0.1 + Math.cos(a) * len, z];
+    into.push(rod([0, base - 0.15, z], tip, 0.009));
+    for (let k = 0; k < 7; k++) { const t = 0.4 + k * 0.1, side = k % 2 ? 1 : -1, l = leaf(0.25 * (1.12 - t * 0.35), 0.075); l.rotateZ(-a + side * (k === 6 ? 0 : -0.75)); l.translate(tip[0] * t, base - 0.15 + (tip[1] - base + 0.15) * t, z + 0.012 * k); into.push(l); }
+  }
+  const g = new THREE.Group(); g.add(merged(light, mat("#9dbb86", { side: THREE.DoubleSide, roughness: 0.75 })), merged(dark, mat("#7ba06a", { side: THREE.DoubleSide, roughness: 0.75 }))); return g;
+}
+const sheet = (hex: THREE.ColorRepresentation) => mat(hex, { side: THREE.DoubleSide, roughness: 0.85 });
+const bandAt = (y: number, r: number, h: number, depth = 1) => { const g = new THREE.CylinderGeometry(r, r, h, 40, 1, true); g.scale(1, 1, depth); g.translate(0, y, 0); return g; };
+
+function cone(hex: string) {
+  const g = greenery(1.15), satin = mat(tone(hex, -0.2), { roughness: 0.34, side: THREE.DoubleSide });
+  g.add(merged([paper({ r: 1.02, front: 1.12, back: 1.95, ruffle: 0.02 })], sheet(hex)), merged([paper({ r: 0.97, front: 1.24, back: 1.8, ruffle: 0.06, points: 0.07, phase: 0.7, depth: 0.5 })], sheet("#fffaf4")));
+  g.add(merged([bandAt(0.5, 0.45, 0.1, 0.56), ...bow(0.5, 0.3, 1.15)], satin)); return g;
+}
+function layered(hex: string) {
+  const g = greenery(1.1, 1.15);
+  g.add(merged([paper({ r: 1.22, front: 0.98, back: 2.15, ruffle: 0.05, points: 0.26, depth: 0.5 })], sheet(hex)), merged([paper({ r: 1.13, front: 1.1, back: 1.95, ruffle: 0.06, points: 0.22, phase: 0.8, depth: 0.49 })], sheet(tone(hex, 0.07))), merged([paper({ r: 1.02, front: 1.16, back: 1.75, ruffle: 0.08, points: 0.13, phase: 1.7, depth: 0.48 })], sheet("#fffdfa")));
+  g.add(merged([bandAt(0.42, 0.5, 0.13, 0.54), ...bow(0.44, 0.33, 1.3)], mat(tone(hex, -0.18), { roughness: 0.3, side: THREE.DoubleSide }))); return g;
+}
+function handtied(hex: string) {
+  const g = greenery(1.05, 1.25, 15), stalks: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 17; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 17); stalks.push(rod([Math.cos(a) * r * 0.11, 0.82, Math.sin(a) * r * 0.1], [-Math.cos(a) * r * 0.36, 0.02 + ((i * 7) % 5) * 0.012, -Math.sin(a) * r * 0.24], 0.017)); }
+  g.add(merged(stalks, mat("#7fa568", { roughness: 0.7 })));
+  // a collar of big leaves under the blooms
+  const collar: THREE.BufferGeometry[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.2, 0.2, 0.17, 0.55, 0, 0.78); s.bezierCurveTo(-0.17, 0.55, -0.2, 0.2, 0, 0); const l = new THREE.ShapeGeometry(s, 10); l.rotateX(0.98); l.rotateY(a); l.translate(0, 0.82, 0); collar.push(l); }
+  g.add(merged(collar, mat("#86a974", { side: THREE.DoubleSide, roughness: 0.7 })));
+  g.add(merged([bandAt(0.76, 0.145, 0.22), ...bow(0.78, 0.17, 1.25)], mat(hex, { roughness: 0.32, side: THREE.DoubleSide }))); return g;
+}
+function hatbox(hex: string) {
+  const g = greenery(0.8, 1.2), R = 1.12, D = 0.6, side = new THREE.CylinderGeometry(R, R * 0.97, 0.78, 72, 1, true); side.scale(1, 1, D); side.translate(0, 0.39, 0);
+  const floor = new THREE.CircleGeometry(R * 0.97, 60); floor.rotateX(-Math.PI / 2); floor.scale(1, 1, D); floor.translate(0, 0.02, 0);
+  const lip = new THREE.TorusGeometry(R, 0.022, 10, 90); lip.rotateX(Math.PI / 2); lip.scale(1, 1, D); lip.translate(0, 0.78, 0);
+  g.add(merged([side, floor], mat(hex, { side: THREE.DoubleSide, roughness: 0.7 })), merged([lip], mat(tone(hex, 0.03), { roughness: 0.5 })));
+  const moss = new THREE.CircleGeometry(R * 0.96, 60); moss.rotateX(-Math.PI / 2); moss.scale(1, 1, D); moss.translate(0, 0.7, 0); g.add(merged([moss], mat("#8aa973", { roughness: 1 })));
+  g.add(merged([bandAt(0.36, R * 0.995, 0.15, D), ...bow(0.37, R * D + 0.07, 1.3)], mat(tone(hex, -0.2), { roughness: 0.32, side: THREE.DoubleSide }))); return g;
+}
+function vase(hex: string) {
+  const g = greenery(1.2, 1.12), lathe = (p: [number, number][]) => new THREE.LatheGeometry(new THREE.SplineCurve(p.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(40), 56);
+  const stalks: THREE.BufferGeometry[] = []; for (let i = 0; i < 13; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 13); stalks.push(rod([Math.cos(a) * r * 0.26, 1.16, Math.sin(a) * r * 0.24], [-Math.cos(a) * r * 0.3, 0.1, -Math.sin(a) * r * 0.28], 0.016)); }
+  g.add(merged(stalks, mat("#7fa568", { roughness: 0.7 })));
+  const water = new THREE.Mesh(lathe([[0.02, 0.07], [0.38, 0.08], [0.47, 0.3], [0.47, 0.55], [0.4, 0.78], [0.02, 0.78]]), new THREE.MeshStandardMaterial({ color: tone(hex, 0.02), transparent: true, opacity: 0.34, roughness: 0.1, depthWrite: false })); water.renderOrder = 2;
+  const glass = new THREE.Mesh(lathe([[0.02, 0.02], [0.42, 0.02], [0.52, 0.28], [0.52, 0.56], [0.4, 0.95], [0.36, 1.08], [0.5, 1.24]]), new THREE.MeshStandardMaterial({ color: hex, transparent: true, opacity: 0.42, roughness: 0.06, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false })); glass.renderOrder = 3;
+  g.add(water, glass, merged([bandAt(1.06, 0.385, 0.06), ...bow(1.05, 0.42, 0.95)], mat(tone(hex, -0.2), { roughness: 0.32, side: THREE.DoubleSide }))); return g;
+}
+/** Where loose stems meet: `pinch` pulls them together, `y` is the height of that point. */
+export const STEMS: Partial<Record<VariantId, { y: number; pinch: number }>> = { cone: { y: 0.8, pinch: 0.3 }, layered: { y: 0.75, pinch: 0.3 }, handtied: { y: 0.8, pinch: 0.08 }, hatbox: { y: 0.6, pinch: 0.75 }, vase: { y: 1.08, pinch: 0.22 } };
+
+const BUILD: Record<VariantId, (hex: string) => THREE.Group> = { wicker, market, wire, crate, gift, cone, layered, handtied, hatbox, vase };
 /** Height of the surface products stand on. Solid baskets are padded up so the products show above the rim. */
-export const FLOOR: Record<VariantId, number> = { wicker: 0.36, market: 0.3, wire: 0.04, crate: 0.34, gift: 0.36 };
+export const FLOOR: Record<VariantId, number> = { wicker: 0.36, market: 0.3, wire: 0.04, crate: 0.34, gift: 0.36, cone: 1.15, layered: 1.1, handtied: 1.05, hatbox: 0.74, vase: 1.2 };
 export function buildBasket(id: VariantId, hex: string) {
   const g = BUILD[id](hex), y = FLOOR[id];
-  if (y > 0.1) { const t = y / H, h = half(t), s = new THREE.Shape(), X = h.x - 0.05, Z = h.z - 0.05, r = id === "wicker" ? 0.3 : 0.06; s.moveTo(-X + r, -Z); s.lineTo(X - r, -Z); s.quadraticCurveTo(X, -Z, X, -Z + r); s.lineTo(X, Z - r); s.quadraticCurveTo(X, Z, X - r, Z); s.lineTo(-X + r, Z); s.quadraticCurveTo(-X, Z, -X, Z - r); s.lineTo(-X, -Z + r); s.quadraticCurveTo(-X, -Z, -X + r, -Z);
+  if (y > 0.1 && !isBouquet(id)) { const t = y / H, h = half(t), s = new THREE.Shape(), X = h.x - 0.05, Z = h.z - 0.05, r = id === "wicker" ? 0.3 : 0.06; s.moveTo(-X + r, -Z); s.lineTo(X - r, -Z); s.quadraticCurveTo(X, -Z, X, -Z + r); s.lineTo(X, Z - r); s.quadraticCurveTo(X, Z, X - r, Z); s.lineTo(-X + r, Z); s.quadraticCurveTo(-X, Z, -X, Z - r); s.lineTo(-X, -Z + r); s.quadraticCurveTo(-X, -Z, -X + r, -Z);
     const pad = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(id === "market" ? tone(hex, -0.03) : "#f6efe2", { roughness: 0.95, side: THREE.DoubleSide })); pad.rotation.x = -Math.PI / 2; pad.position.y = y - 0.02; g.add(pad); }
   return g;
 }
 /** How high each basket's handle reaches, so the camera can frame it. */
-export const TOPS: Record<VariantId, number> = { wicker: 2.16, market: 1.85, wire: 2.02, crate: 1.85, gift: 1.85 };
+export const TOPS: Record<VariantId, number> = { wicker: 2.16, market: 1.85, wire: 2.02, crate: 1.85, gift: 1.85, cone: 3, layered: 2.95, handtied: 2.9, hatbox: 2.6, vase: 3.05 };

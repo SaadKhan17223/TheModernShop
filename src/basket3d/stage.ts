@@ -2,12 +2,12 @@
 // only the basket is real 3D. It draws frames only while something is moving.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { BASKET, type VariantId } from "../config/basket";
-import { photo } from "../catalog";
-import { dims, type Placed } from "./layout";
-import { buildBasket, FLOOR, TOPS } from "./models";
+import { BASKET, BOUQUET, isBouquet, type VariantId } from "../config/basket";
+import { byId, photo } from "../catalog";
+import { bouquetDims, dims, type Placed } from "./layout";
+import { buildBasket, FLOOR, STEMS, TOPS } from "./models";
 
-type Card = { uid: string; group: THREE.Group; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shadow: THREE.Mesh; at: Placed; gone: boolean; held: boolean };
+type Card = { uid: string; group: THREE.Group; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shadow: THREE.Mesh; stem: THREE.Mesh; at: Placed; gone: boolean; held: boolean };
 const RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 const loader = new THREE.TextureLoader(), textures = new Map<string, Promise<THREE.Texture>>();
 function texture(pid: string) {
@@ -19,9 +19,11 @@ function texture(pid: string) {
 export class BasketStage {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
   private world = new THREE.Group(); private model: THREE.Group | null = null; private cards = new Map<string, Card>();
-  private raf = 0; private last = 0; private turn = 0; private turnTo = 0; private lift = 0; private hop = 0; private glow = 0; private glowTo = 0; private top = 2; private base = 0; private key = "";
+  private raf = 0; private last = 0; private turn = 0; private turnTo = 0; private lift = 0; private hop = 0; private glow = 0; private glowTo = 0; private top = 2; private base = 0; private bouquet = false; private stems: { y: number; pinch: number } | null = null; private ground: THREE.Mesh;
+  private rod = new THREE.CylinderGeometry(0.016, 0.016, 1, 6); private green = new THREE.MeshStandardMaterial({ color: "#6f9a5a", roughness: 0.7 }); private wood = new THREE.MeshStandardMaterial({ color: "#dcc39a", roughness: 0.8 }); private key = "";
   private blob: THREE.Texture; private env: THREE.WebGLRenderTarget; private ro: ResizeObserver; private ray = new THREE.Raycaster(); private dead = false;
   private halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
   selected: string | null = null; onFrame: (() => void) | null = null;
   readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,7 +35,7 @@ export class BasketStage {
     const sun = new THREE.DirectionalLight("#fff6e8", 1.15); sun.position.set(-3, 6, 5); const fill = new THREE.DirectionalLight("#eaf3ff", 0.35); fill.position.set(5, 2, 3); this.scene.add(sun, fill, this.world);
     const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!, gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, "rgba(38,42,40,.62)"); gr.addColorStop(0.55, "rgba(38,42,40,.26)"); gr.addColorStop(1, "rgba(38,42,40,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); this.blob = new THREE.CanvasTexture(c);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.5), new THREE.MeshBasicMaterial({ map: this.blob, transparent: true, depthWrite: false, opacity: 0.8 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0.05, -0.012, 0.1); ground.renderOrder = -5; this.scene.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.5), new THREE.MeshBasicMaterial({ map: this.blob, transparent: true, depthWrite: false, opacity: 0.8 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0.05, -0.012, 0.1); ground.renderOrder = -5; this.scene.add(ground); this.ground = ground;
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.4), new THREE.MeshBasicMaterial({ map: this.blob, color: "#ffffff", transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending })); this.halo.rotation.x = -Math.PI / 2; this.halo.position.y = -0.01; this.halo.renderOrder = -6; this.scene.add(this.halo);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas.parentElement!); this.resize();
   }
@@ -43,14 +45,14 @@ export class BasketStage {
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.frame(); this.draw(0);
   }
   private frame() {
-    const t = Math.tan((this.camera.fov * RAD) / 2), high = this.top + 0.34, wide = 3.95, d = Math.max(high / 2 / t, wide / 2 / t / this.camera.aspect) + 0.75, mid = this.top / 2 - 0.02, tilt = 17 * RAD;
+    const t = Math.tan((this.camera.fov * RAD) / 2), high = this.top + (this.bouquet ? 0.1 : 0.34), wide = this.bouquet ? 3.1 : 3.95, d = Math.max(high / 2 / t, wide / 2 / t / this.camera.aspect) + 0.75, mid = this.top / 2 - 0.02, tilt = 17 * RAD;
     this.camera.position.set(0, mid + Math.sin(tilt) * d, Math.cos(tilt) * d); this.camera.lookAt(0, mid, 0); this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
   }
 
   setBasket(id: VariantId, hex: string) {
     if (this.key === id + hex) return; const first = !this.key; this.key = id + hex;
     if (this.model) { this.world.remove(this.model); this.model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const mt = m.material as THREE.MeshStandardMaterial; mt.map?.dispose(); mt.dispose(); } }); }
-    this.model = buildBasket(id, hex); this.world.add(this.model); this.top = TOPS[id]; this.base = FLOOR[id]; this.frame(); if (!first && !this.still) this.hop = 1; this.wake();
+    this.model = buildBasket(id, hex); this.world.add(this.model); this.top = TOPS[id]; this.base = FLOOR[id]; this.bouquet = isBouquet(id); this.stems = STEMS[id] ?? null; this.ground.scale.setScalar(this.bouquet ? 0.6 : 1); this.frame(); if (!first && !this.still) this.hop = 1; this.wake();
   }
 
   /** Brings the cards in line with the list. New ones drop in, missing ones fade out, moved ones glide. */
@@ -69,10 +71,11 @@ export class BasketStage {
     const mesh = new THREE.Mesh(geo, m); mesh.userData.uid = at.uid; mesh.visible = false;
     texture(at.pid).then((t) => { m.map = t; m.needsUpdate = true; mesh.visible = true; this.wake(); }, () => {});
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.blob, transparent: true, depthWrite: false, opacity: 0.75 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
-    group.add(shadow, mesh); this.world.add(group); return { uid: at.uid, group, mesh, shadow, at, gone: false, held: false };
+    const stem = new THREE.Mesh(this.rod, byId(at.pid)?.kind === "flower" ? this.green : this.wood); stem.visible = false;
+    group.add(shadow, mesh); this.world.add(group, stem); return { uid: at.uid, group, mesh, shadow, stem, at, gone: false, held: false };
   }
   private snap(c: Card) { c.group.position.set(c.at.x, this.base + c.at.y, c.at.z); c.mesh.scale.set(c.at.w, c.at.h, 1); c.mesh.rotation.z = -c.at.rot * RAD; }
-  private drop(uid: string) { const c = this.cards.get(uid); if (!c) return; this.world.remove(c.group); c.mesh.geometry.dispose(); c.mesh.material.dispose(); this.cards.delete(uid); }
+  private drop(uid: string) { const c = this.cards.get(uid); if (!c) return; this.world.remove(c.group, c.stem); c.mesh.geometry.dispose(); c.mesh.material.dispose(); this.cards.delete(uid); }
 
   // ── pointer helpers ──
   private ndc(x: number, y: number) { const r = this.canvas.getBoundingClientRect(); return new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); }
@@ -94,8 +97,16 @@ export class BasketStage {
     const a = this.toScreen(-1.85, 0, 0.8), b = this.toScreen(1.85, 0, 0.8); return x > a.x && x < b.x;
   }
   private toScreen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.camera), r = this.canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; }
+  /** Bouquets are arranged like a picture: the product goes exactly where the pointer is, in front of the others. */
+  private spotInBouquet(x: number, y: number, pid: string, snap: boolean, grab: { x: number; y: number }) {
+    const A = BOUQUET.area, d = bouquetDims(pid), o = this.toScreen(0, this.base, A.front), unit = Math.abs(this.toScreen(1, this.base, A.front).x - o.x), g = BASKET.gridStep / 2;
+    let wx = (x - o.x) / unit - grab.x * d.w, wy = (o.y - y) / (unit * 0.96) - grab.y * d.h;
+    if (snap) { wx = Math.round(wx / g) * g; wy = Math.round(wy / g) * g; }
+    return { x: clamp(wx, -A.halfWidth, A.halfWidth), y: clamp(wy, A.bottom, A.top), z: A.front };
+  }
   /** Screen point → place in the basket. Low on screen = front, higher = back, higher still = lifted on top of others. */
   spot(x: number, y: number, pid: string, snap: boolean, grab = { x: 0, y: 0.5 }) {
+    if (this.bouquet) return this.spotInBouquet(x, y, pid, snap, grab);
     const F = BASKET.floor, d = dims(pid), front = this.toScreen(0, this.base, F.zFront), back = this.toScreen(0, this.base, F.zBack), unit = Math.abs(this.toScreen(1, 0, 0).x - this.toScreen(0, 0, 0).x);
     const foot = y + d.h * grab.y * unit * 0.95, span = Math.max(8, front.y - back.y);
     let t = (front.y - foot) / span, px = (x - this.toScreen(0, 0, 0).x) / unit - grab.x * d.w;
@@ -134,11 +145,16 @@ export class BasketStage {
       const s = c.mesh.scale, r = -a.rot * RAD, o = c.gone ? 0 : 1; if (s.x === 1 && s.y === 1) s.set(a.w, a.h, 1);
       s.x += (a.w - s.x) * k; s.y += (a.h - s.y) * k; c.mesh.rotation.z += (r - c.mesh.rotation.z) * k; c.mesh.material.opacity += (o - c.mesh.material.opacity) * k;
       c.group.rotation.y = -this.world.rotation.y; c.shadow.scale.set(a.w * 1.05, 0.42, 1); (c.shadow.material as THREE.MeshBasicMaterial).opacity = 0.75 * c.mesh.material.opacity * Math.max(0, 1 - a.y * 1.2);
+      c.shadow.visible = !this.bouquet; c.stem.visible = !!this.stems && c.group.visible && c.mesh.visible && c.mesh.material.opacity > 0.5;
+      if (this.stems && c.stem.visible) {
+        const from = this.v1.set(p.x, p.y + a.h * 0.3, p.z - 0.03), to = this.v2.set(p.x * this.stems.pinch, this.stems.y, p.z * 0.3), len = from.distanceTo(to);
+        c.stem.position.copy(from).add(to).multiplyScalar(0.5); c.stem.scale.y = len; c.stem.quaternion.setFromUnitVectors(this.up, from.sub(to).normalize());
+      }
       c.shadow.position.y = 0.006 - p.y + this.base; const order = 10 + Math.round((p.z + 1) * 100) * 2 + (c.held ? 1 : 0); c.mesh.renderOrder = order; c.shadow.renderOrder = 5;
       if (c.gone && c.mesh.material.opacity < 0.03) { this.drop(uid); busy = true; return; }
       if (!near(p.x, a.x) || !near(p.y, ty) || !near(p.z, a.z) || !near(s.x, a.w) || !near(s.y, a.h) || !near(c.mesh.rotation.z, r) || !near(c.mesh.material.opacity, o, 0.01)) busy = true;
     });
     this.renderer.render(this.scene, this.camera); this.onFrame?.(); return busy;
   }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); [...this.cards.keys()].forEach((u) => this.drop(u)); this.env.dispose(); this.renderer.dispose(); }
+  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); [...this.cards.keys()].forEach((u) => this.drop(u)); this.env.dispose(); this.rod.dispose(); this.green.dispose(); this.wood.dispose(); this.renderer.dispose(); }
 }

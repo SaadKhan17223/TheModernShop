@@ -45,12 +45,14 @@ async function cutOut(file) {
 const rows = parseCsv(await readFile(path.join(ROOT, "catalog/products.csv"), "utf8"));
 await mkdir(OUT, { recursive: true }); await mkdir(path.join(ROOT, "public/data"), { recursive: true });
 const photos = new Map((await readdir(PHOTOS)).filter((f) => /\.(jpe?g|png|webp|avif|tiff?)$/i.test(f)).map((f) => [f.replace(/\.[^.]+$/, ""), path.join(PHOTOS, f)]));
+const KINDS = ["flower", "sweet", "plush"], DEFAULT_CREDIT = "Amazon.com (Amazon Berkeley Objects), CC BY 4.0", credits = [];
 const seen = new Set(), products = [], problems = [];
 for (const r of rows) {
   const price = Number(r.price), size = Number(r.size_cm);
   if (!/^[a-z0-9-]+$/.test(r.id ?? "")) { problems.push(`"${r.id}": id may only use a-z, 0-9 and dashes`); continue; }
   if (seen.has(r.id)) { problems.push(`${r.id}: id is used twice`); continue; } seen.add(r.id);
   if (!r.name || !r.category || !(price > 0) || !(size > 0)) { problems.push(`${r.id}: needs name, category, price and size_cm`); continue; }
+  if (r.category === "gifts" && !KINDS.includes(r.kind)) { problems.push(`${r.id}: gifts need a kind, one of ${KINDS.join(", ")}`); continue; }
   const small = path.join(OUT, `${r.id}-s.avif`), large = path.join(OUT, `${r.id}-l.avif`);
   if (photos.has(r.id)) {
     const cut = await cutOut(photos.get(r.id));
@@ -60,8 +62,10 @@ for (const r of rows) {
   }
   if (!(await exists(small)) || !(await exists(large))) { problems.push(`${r.id}: no photo. Add catalog/photos/${r.id}.jpg`); continue; }
   const m = await sharp(small).metadata();
-  products.push({ id: r.id, name: r.name, category: r.category, price, size, ratio: +(m.width / m.height).toFixed(3), description: r.description, details: r.details ? r.details.split(";").map((s) => s.trim()).filter(Boolean) : [] });
+  if (r.credit && r.credit !== DEFAULT_CREDIT) credits.push({ id: r.id, name: r.name, credit: r.credit });
+  products.push({ id: r.id, name: r.name, category: r.category, ...(r.kind ? { kind: r.kind } : {}), price, size, ratio: +(m.width / m.height).toFixed(3), description: r.description, details: r.details ? r.details.split(";").map((s) => s.trim()).filter(Boolean) : [] });
 }
 await writeFile(path.join(ROOT, "public/data/products.json"), JSON.stringify(products));
+await writeFile(path.join(ROOT, "public/data/credits.json"), JSON.stringify(credits));
 console.log(`${products.length} products written`);
 if (problems.length) { console.error("\nSkipped:\n- " + problems.join("\n- ")); process.exitCode = 1; }
