@@ -23,6 +23,7 @@ Node 22 or newer. On Vercel, use the Vite preset; `vercel.json` already handles 
 | Drag a product down, or press and hold it | Picks it up; let go over the basket to add it |
 | Drag a product inside the basket | Moves it: down is front, up is back, higher still stacks it on top |
 | Drag a product out of the basket | Removes it (with undo) |
+| Click or tap a product on the shelf | Opens its page; on a phone, a quick look with an Add button |
 | Tap a product in the basket | Tilt, resize or remove it |
 | Drag beside the products | Turns the basket |
 

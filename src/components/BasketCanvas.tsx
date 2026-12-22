@@ -50,11 +50,11 @@ export default function BasketCanvas({ items, look, interactive = false, onReady
       <canvas ref={canvas} role="img" aria-label={items.length ? `Your basket with ${items.length} item${items.length > 1 ? "s" : ""}` : "An empty basket"} />
       {failed && <p className="no-3d">This browser can't draw the 3D basket. Your items are still saved in the list.</p>}
       {chosen && <div className="item-bar" ref={bar} role="toolbar" aria-label={`Adjust ${name}`}>
-        <button type="button" onClick={() => tweak(chosen.uid, { rot: -12 })} aria-label="Tilt left"><Icon n="turnl" s={18} /></button>
-        <button type="button" onClick={() => tweak(chosen.uid, { rot: 12 })} aria-label="Tilt right"><Icon n="turnr" s={18} /></button>
-        <button type="button" onClick={() => tweak(chosen.uid, { scale: 1 / 1.1 })} aria-label="Smaller"><Icon n="minus" s={18} /></button>
-        <button type="button" onClick={() => tweak(chosen.uid, { scale: 1.1 })} aria-label="Bigger"><Icon n="plus" s={18} /></button>
-        <button type="button" onClick={() => remove(chosen.uid)} aria-label={`Take ${name} out`}><Icon n="trash" s={18} /></button>
+        <button type="button" onClick={() => tweak(chosen.uid, { rot: -12 })} aria-label="Tilt left"><Icon n="turnl" s={18} /><span>Tilt left</span></button>
+        <button type="button" onClick={() => tweak(chosen.uid, { rot: 12 })} aria-label="Tilt right"><Icon n="turnr" s={18} /><span>Tilt right</span></button>
+        <button type="button" onClick={() => tweak(chosen.uid, { scale: 1 / 1.1 })} aria-label="Smaller"><Icon n="minus" s={18} /><span>Smaller</span></button>
+        <button type="button" onClick={() => tweak(chosen.uid, { scale: 1.1 })} aria-label="Bigger"><Icon n="plus" s={18} /><span>Bigger</span></button>
+        <button type="button" onClick={() => remove(chosen.uid)} aria-label={`Take ${name} out`}><Icon n="trash" s={18} /><span>Remove</span></button>
       </div>}
     </div>
   );

@@ -55,12 +55,31 @@ test("dragging a product out of the basket removes it, and undo brings it back",
 });
 test("basket styles and arrangement settings are remembered", async ({ page, isMobile }) => {
   await seed(page, [vase]); await open(page);
-  if (isMobile) await page.locator(".basket-btns button").first().click(); await page.getByRole("radio", { name: "Crate" }).click(); await page.getByRole("tab", { name: "Arrange" }).click(); await page.getByRole("radio", { name: "Packed" }).click();
+  if (isMobile) await page.getByRole("button", { name: "Customise basket" }).click(); await page.getByRole("radio", { name: "Crate" }).click(); await page.getByRole("tab", { name: "Arrange" }).click(); await page.getByRole("radio", { name: "Packed" }).click();
   await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect((await saved(page)).look).toMatchObject({ variant: "crate", mode: "packed" });
 });
 test("category filters the shelf in place", async ({ page, isMobile }) => {
   await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
   await expect(page.locator(".wall h1")).toHaveText("Shoes"); expect(new URL(page.url()).pathname).toBe("/");
+});
+test("a short category still scrolls endlessly", async ({ page, isMobile }) => {
+  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Stationery" }).click(); else await page.locator(".side").getByRole("button", { name: /Stationery/ }).click();
+  const y = (await onShelf(page)).y, w = page.viewportSize()!.width, first = () => page.locator(".slot").first().getAttribute("data-i").then(Number), start = await first();
+  for (let i = 0; i < 5; i++) await drag(page, { x: w - (isMobile ? 40 : 160), y }, { x: isMobile ? 40 : 420, y }, isMobile); await page.waitForTimeout(700); expect(await first()).toBeGreaterThan(start + 4);
+  const edge = await page.locator(".slot").last().boundingBox(); expect(edge!.x + edge!.width).toBeGreaterThan(w - 20);
+});
+test("the shelf moves by itself, short lists too", async ({ page }) => {
+  await page.goto("/"); await page.waitForSelector("#loader", { state: "detached" }); await page.getByLabel("Filter by price").selectOption("high"); const x = () => page.locator('[data-i="0"]').evaluate((e) => e.getBoundingClientRect().x);
+  const a = await x(); await page.waitForTimeout(1500); expect(await x()).toBeLessThan(a - 5);
+});
+test("laptop: clicking a product opens its page", async ({ page, isMobile }) => { test.skip(isMobile); await open(page); const p = await onShelf(page); await page.mouse.click(p.x, p.y); await expect(page).toHaveURL(new RegExp(`/p/${p.id}$`)); });
+test("phone: tap a product for a quick look and add it", async ({ page, isMobile }) => {
+  test.skip(!isMobile); await open(page); const p = await onShelf(page); await page.touchscreen.tap(p.x, p.y); await expect(page.locator(".peek")).toBeVisible(); expect(new URL(page.url()).pathname).toBe("/");
+  await page.locator(".peek").getByRole("button", { name: "Add to basket" }).click(); await expect(page.locator(".peek")).toHaveCount(0); await expect(page.locator(".cart-btn b")).toHaveText("1");
+});
+test("phone: the whole basket stays visible while customising", async ({ page, isMobile }) => {
+  test.skip(!isMobile); await seed(page, [vase]); await open(page); await page.getByRole("button", { name: "Customise basket" }).click(); await page.waitForTimeout(300);
+  const b = (await page.locator(".basket").boundingBox())!, p = (await page.locator(".panel").boundingBox())!; expect(b.y + b.height).toBeLessThanOrEqual(p.y + 1); expect(b.height).toBeGreaterThan(250); await page.getByRole("button", { name: "Done" }).click(); await expect(page.locator(".shelf")).toBeVisible();
 });
 test("sidebar collapses to icons and remembers it", async ({ page, isMobile }) => {
   test.skip(isMobile); await open(page); const w = () => page.locator(".side").evaluate((e) => e.getBoundingClientRect().width);
