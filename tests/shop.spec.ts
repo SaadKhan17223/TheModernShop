@@ -62,6 +62,13 @@ test("category filters the shelf in place", async ({ page, isMobile }) => {
   await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
   await expect(page.locator(".wall h1")).toHaveText("Shoes"); expect(new URL(page.url()).pathname).toBe("/");
 });
+test("sidebar collapses to icons and remembers it", async ({ page, isMobile }) => {
+  test.skip(isMobile); await open(page); const w = () => page.locator(".side").evaluate((e) => e.getBoundingClientRect().width);
+  await page.getByRole("button", { name: "Show category icons only" }).click(); await expect.poll(w).toBeLessThan(70);
+  await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect(await w()).toBeLessThan(70);
+  await page.locator(".side").getByRole("button", { name: /Shoes/ }).click(); await expect(page.locator(".wall h1")).toHaveText("Shoes");
+  await page.getByRole("button", { name: "Show category names" }).click(); await expect.poll(w).toBeGreaterThan(190);
+});
 test("search, product page, cart and checkout work like a normal shop", async ({ page }) => {
   await open(page); await page.getByRole("combobox", { name: "Search the shop" }).fill("olive"); await expect(page.locator("#hits").getByRole("option")).toHaveCount(1); await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("olive"); await page.getByRole("heading", { level: 3 }).getByRole("link").first().click();

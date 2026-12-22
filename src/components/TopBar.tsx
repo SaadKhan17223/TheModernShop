@@ -26,9 +26,10 @@ function Search() {
 }
 
 export function TopBar({ onMenu }: { onMenu: () => void }) {
-  const count = useShop((s) => s.items.length), theme = useShop((s) => s.theme), setTheme = useShop((s) => s.setTheme);
+  const count = useShop((s) => s.items.length), theme = useShop((s) => s.theme), setTheme = useShop((s) => s.setTheme), slim = useShop((s) => s.slim), toggleSlim = useShop((s) => s.toggleSlim);
   return (
     <header className="top">
+      <button type="button" className="icon-btn slim-btn" onClick={toggleSlim} aria-expanded={!slim} aria-controls="side" aria-label={slim ? "Show category names" : "Show category icons only"} title={slim ? "Show category names" : "Show icons only"}><Icon n="menu" s={22} /></button>
       <button type="button" className="icon-btn menu-btn" onClick={onMenu} aria-label="Categories"><Icon n="menu" s={22} /></button>
       <a className="logo" {...link("/")}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M10 14c0-5 2-8 6-8s6 3 6 8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M5 14h22l-2.4 11H7.4z" fill="currentColor" /></svg><span>{SHOP.name}</span></a>
       <Search />

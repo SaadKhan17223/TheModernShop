@@ -11,18 +11,18 @@ export type Look = { variant: VariantId; color: number; mode: ArrangeMode; spaci
 export type Order = { id: string; at: number; items: Item[]; look: Look; name: string; city: string; delivery: "standard" | "express"; total: number };
 type Spot = { x: number; y: number; z: number };
 type State = {
-  items: Item[]; look: Look; theme: string; orders: Order[]; category: string | null; selected: string | null; undo: Item[] | null;
+  items: Item[]; look: Look; theme: string; slim: boolean; orders: Order[]; category: string | null; selected: string | null; undo: Item[] | null;
   toast: { text: string; undo: boolean; n: number } | null;
   add: (pid: string, n?: number, at?: Spot) => boolean; remove: (uid: string) => void; setQty: (pid: string, n: number) => void; clear: () => void; undoLast: () => void;
   place: (uid: string, at: Spot) => void; tweak: (uid: string, d: { rot?: number; scale?: number }) => void;
-  setLook: (l: Partial<Look>) => void; select: (uid: string | null) => void; setCategory: (c: string | null) => void; setTheme: (t: string) => void; say: (text: string) => void; hush: () => void; order: (o: Order) => void;
+  setLook: (l: Partial<Look>) => void; select: (uid: string | null) => void; setCategory: (c: string | null) => void; setTheme: (t: string) => void; toggleSlim: () => void; say: (text: string) => void; hush: () => void; order: (o: Order) => void;
 };
 /** Turns an automatic arrangement into stored positions, so one product can be moved without the rest jumping. */
 const freeze = (items: Item[], look: Look): Item[] => look.mode === "free" ? items : arrange(items, look).map(({ w, h, ...it }) => it);
 let n = 0; const note = (text: string, undo = false) => ({ text, undo, n: ++n });
 
 export const useShop = create<State>()(persist((set, get) => ({
-  items: [], look: { ...BASKET.defaults }, theme: THEMES[0].id, orders: [], category: null, selected: null, undo: null, toast: null,
+  items: [], look: { ...BASKET.defaults }, theme: THEMES[0].id, slim: false, orders: [], category: null, selected: null, undo: null, toast: null,
   add: (pid, qty = 1, at) => {
     const { items, look } = get(), room = BASKET.maxItems - items.length, name = byId(pid)?.name; if (!name) return false;
     if (room < qty) { set({ toast: note(room > 0 ? `Only ${room} more will fit in this basket` : `This basket is full at ${BASKET.maxItems} items`) }); return false; }
@@ -40,16 +40,16 @@ export const useShop = create<State>()(persist((set, get) => ({
   place: (id, at) => set((s) => ({ items: freeze(s.items, s.look).map((i) => (i.uid === id ? { ...i, ...at } : i)), look: { ...s.look, mode: "free" } })),
   tweak: (id, d) => set((s) => ({ items: freeze(s.items, s.look).map((i) => (i.uid === id ? { ...i, rot: Math.max(-90, Math.min(90, i.rot + (d.rot ?? 0))), scale: Math.max(0.6, Math.min(1.6, i.scale * (d.scale ?? 1))) } : i)), look: { ...s.look, mode: "free" } })),
   setLook: (l) => set((s) => { const look = { ...s.look, ...l }; return { look, items: l.mode === "free" ? freeze(s.items, s.look) : s.items, selected: l.mode ? null : s.selected }; }),
-  select: (selected) => set({ selected }), setCategory: (category) => set({ category }), setTheme: (theme) => set({ theme }),
+  select: (selected) => set({ selected }), setCategory: (category) => set({ category }), setTheme: (theme) => set({ theme }), toggleSlim: () => set((s) => ({ slim: !s.slim })),
   say: (text) => set({ toast: note(text) }), hush: () => set({ toast: null }),
   order: (o) => set((s) => ({ orders: [o, ...s.orders].slice(0, 10), items: [], undo: null, selected: null, toast: null })),
 }), {
-  name: "modern-shop", version: 1, partialize: (s) => ({ items: s.items, look: s.look, theme: s.theme, orders: s.orders }),
+  name: "modern-shop", version: 1, partialize: (s) => ({ items: s.items, look: s.look, theme: s.theme, slim: s.slim, orders: s.orders }),
   // Products can leave the catalogue between visits, and settings can change shape.
   merge: (saved, now) => {
     const p = (saved ?? {}) as Partial<State>, look = { ...now.look, ...p.look }; if (!VARIANTS.some((v) => v.id === look.variant)) look.variant = BASKET.defaults.variant;
     look.color = Math.min(look.color, VARIANTS.find((v) => v.id === look.variant)!.colors.length - 1);
-    return { ...now, look, theme: THEMES.some((t) => t.id === p.theme) ? p.theme! : now.theme, orders: p.orders ?? [], items: (p.items ?? []).filter((i) => byId(i.pid)) };
+    return { ...now, look, slim: !!p.slim, theme: THEMES.some((t) => t.id === p.theme) ? p.theme! : now.theme, orders: p.orders ?? [], items: (p.items ?? []).filter((i) => byId(i.pid)) };
   },
   skipHydration: true,
 }));
