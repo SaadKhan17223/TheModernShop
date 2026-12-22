@@ -1,0 +1,72 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/** Drags with a real mouse on laptops and real touch events on phones. */
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, touch: boolean, steps = 14) {
+  const at = (k: number) => ({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
+  if (!touch) { await page.mouse.move(from.x, from.y); await page.mouse.down(); for (let i = 1; i <= steps; i++) { const p = at(i / steps); await page.mouse.move(p.x, p.y); await page.waitForTimeout(16); } await page.waitForTimeout(150); await page.mouse.up(); return; }
+  const cdp = await page.context().newCDPSession(page), send = (type: string, p?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  await send("touchStart", from); for (let i = 1; i <= steps; i++) { await send("touchMove", at(i / steps)); await page.waitForTimeout(16); } await page.waitForTimeout(150); await send("touchEnd");
+}
+const centre = async (page: Page, sel: string, fy = 0.5) => { const b = (await page.locator(sel).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height * fy }; };
+/** The shelf photo closest to the middle of the screen. */
+const onShelf = (page: Page) => page.evaluate(() => { const mid = document.querySelector(".shelf")!.getBoundingClientRect(), c = mid.left + mid.width / 2; const im = [...document.querySelectorAll<HTMLElement>(".slot-item img")].map((e) => ({ b: e.getBoundingClientRect(), id: (e.parentElement as HTMLElement).dataset.pid! })).sort((a, b) => Math.abs(a.b.left + a.b.width / 2 - c) - Math.abs(b.b.left + b.b.width / 2 - c))[0]; return { x: im.b.left + im.b.width / 2, y: im.b.top + im.b.height / 2, id: im.id }; });
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("modern-shop") ?? "{}").state as { items: { pid: string; x: number; z: number; y: number }[]; look: { mode: string; variant: string } });
+async function open(page: Page) { await page.goto("/"); await page.waitForSelector("#loader", { state: "detached" }); if (await page.getByLabel("Stop the shelf moving").isVisible()) await page.getByLabel("Stop the shelf moving").click(); }
+/** Fills the basket before the page loads. */
+const seed = (page: Page, items: object[], look = {}) => page.addInitScript(([i, l]) => { if (!localStorage.getItem("modern-shop")) localStorage.setItem("modern-shop", JSON.stringify({ state: { items: i, look: l }, version: 1 })); }, [items, look] as const);
+const vase = { uid: "a", pid: "round-ceramic-vase-blue-green", x: 0, y: 0, z: 0.3, rot: 0, scale: 1 };
+
+let errors: string[] = [];
+test.beforeEach(({ page }) => { errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text())); });
+test.afterEach(() => expect(errors).toEqual([]));
+
+for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 640], [1024, 768], [768, 1024], [412, 915], [375, 667], [360, 640], [844, 390]])
+  test(`shelf, basket and checkout share one screen at ${w}x${h}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop"); await page.setViewportSize({ width: w, height: h }); await seed(page, [vase]); await open(page);
+    const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
+    for (const s of [".shelf", ".basket", ".slip-foot .btn"]) { const b = await box(s); expect(b.y, s).toBeGreaterThanOrEqual(0); expect(b.y + b.height, s).toBeLessThanOrEqual(h + 1); expect(b.x + b.width, s).toBeLessThanOrEqual(w + 1); }
+    expect((await box(".basket")).height).toBeGreaterThan(110); expect((await box(".slot-item img")).height).toBeGreaterThan(20);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+test("sideways drag scrolls the shelf both ways and never ends", async ({ page, isMobile }) => {
+  await open(page); const y = (await onShelf(page)).y, w = page.viewportSize()!.width, l = isMobile ? 40 : 420, r = w - (isMobile ? 40 : 160);
+  const first = () => page.locator(".slot").first().getAttribute("data-i").then(Number), start = await first();
+  for (let i = 0; i < 3; i++) await drag(page, { x: r, y }, { x: l, y }, isMobile); await page.waitForTimeout(500); const fwd = await first(); expect(fwd).toBeGreaterThan(start);
+  for (let i = 0; i < 6; i++) await drag(page, { x: l, y }, { x: r, y }, isMobile); await page.waitForTimeout(500); expect(await first()).toBeLessThan(start);
+  expect(await page.locator(".slot-item img").count()).toBeGreaterThan(2); expect((await saved(page))?.items ?? []).toHaveLength(0);
+});
+test("drag from the shelf into the basket", async ({ page, isMobile }) => {
+  await open(page); const from = await onShelf(page); await drag(page, from, await centre(page, ".basket", 0.6), isMobile);
+  await expect(page.locator(".cart-btn b")).toHaveText("1"); expect((await saved(page)).items[0].pid).toBe(from.id);
+});
+test("letting go outside the basket adds nothing", async ({ page, isMobile }) => {
+  await open(page); const from = await onShelf(page); await drag(page, from, { x: from.x, y: from.y + 60 }, isMobile); await expect(page.locator(".cart-btn b")).toHaveText("0");
+});
+test("products can be moved inside the basket and stay there", async ({ page, isMobile }) => {
+  await seed(page, [vase], { mode: "free" }); await open(page); await page.waitForTimeout(700);
+  const c = await centre(page, ".basket", 0.6); await drag(page, c, { x: c.x + (isMobile ? 70 : 110), y: c.y - 6 }, isMobile);
+  const s = await saved(page); expect(s.items).toHaveLength(1); expect(s.items[0].x).toBeGreaterThan(0.3); expect(s.look.mode).toBe("free");
+});
+test("dragging a product out of the basket removes it, and undo brings it back", async ({ page, isMobile }) => {
+  await seed(page, [vase], { mode: "free" }); await open(page); await page.waitForTimeout(700);
+  const c = await centre(page, ".basket", 0.6), up = await onShelf(page); await drag(page, c, { x: up.x, y: up.y }, isMobile);
+  await expect(page.locator(".cart-btn b")).toHaveText("0"); await page.getByRole("button", { name: "Undo" }).click(); await expect(page.locator(".cart-btn b")).toHaveText("1");
+});
+test("basket styles and arrangement settings are remembered", async ({ page, isMobile }) => {
+  await seed(page, [vase]); await open(page);
+  if (isMobile) await page.locator(".basket-btns button").first().click(); await page.getByRole("radio", { name: "Crate" }).click(); await page.getByRole("tab", { name: "Arrange" }).click(); await page.getByRole("radio", { name: "Packed" }).click();
+  await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect((await saved(page)).look).toMatchObject({ variant: "crate", mode: "packed" });
+});
+test("category filters the shelf in place", async ({ page, isMobile }) => {
+  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
+  await expect(page.locator(".wall h1")).toHaveText("Shoes"); expect(new URL(page.url()).pathname).toBe("/");
+});
+test("search, product page, cart and checkout work like a normal shop", async ({ page }) => {
+  await open(page); await page.getByRole("combobox", { name: "Search the shop" }).fill("olive"); await expect(page.locator("#hits").getByRole("option")).toHaveCount(1); await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("olive"); await page.getByRole("heading", { level: 3 }).getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Extra virgin olive oil, 250 ml"); await page.getByRole("button", { name: "Add to basket" }).first().click(); await page.locator("#cart-btn").click();
+  await expect(page.locator(".lines li")).toHaveCount(1); await page.locator(".summary").getByRole("link", { name: "Checkout" }).click(); await page.getByRole("button", { name: "Place order" }).click(); await expect(page.locator(".field small")).toHaveCount(4);
+  await page.getByLabel("Full name").fill("Test Shopper"); await page.getByLabel("Mobile number").fill("0300 1234567"); await page.getByLabel("Address").fill("House 1, Street 2"); await page.getByLabel("City").fill("Karachi"); await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed"); await expect(page.locator(".done .sum b")).toHaveText("Rs 1,350"); await expect(page.locator(".cart-btn b")).toHaveText("0");
+});

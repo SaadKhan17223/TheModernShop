@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="pistachio">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Pick products off the shelf, drop them into a 3D basket and arrange it your way." />
+    <meta name="theme-color" content="#e4f0dd" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/data/products.json" as="fetch" crossorigin />
+    <title>The Modern Shop</title>
+    <script>
+      // Paint the loader in the shopper's own theme straight away.
+      try { var t = JSON.parse(localStorage.getItem("modern-shop")).state.theme; if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <style>
+      #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; background: #eef6ea; color: #1d4033; font: 500 15px/1.4 system-ui, sans-serif; transition: opacity 0.4s; }
+      [data-theme="sky"] #loader { background: #eaf4fb; color: #1b3a55; } [data-theme="blossom"] #loader { background: #fdf0f3; color: #54243a; } [data-theme="lemon"] #loader { background: #fdf8e1; color: #46390f; }
+      #loader.out { opacity: 0; pointer-events: none; } #loader p { margin: 0; max-width: 30ch; text-align: center; }
+      #loader svg { width: 84px; overflow: visible; } #loader-bar { --p: 0.04; }
+      #loader-bar rect { transform: scaleY(var(--p)); transform-origin: 0 25px; transition: transform 0.35s ease-out; }
+      #loader button { font: inherit; padding: 9px 18px; border: 0; border-radius: 9px; background: #1d4033; color: #fff; }
+      @media (prefers-reduced-motion: reduce) { #loader, #loader-bar rect { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="loader" role="status">
+      <svg id="loader-bar" viewBox="0 0 32 32" aria-hidden="true">
+        <clipPath id="b"><path d="M5 14h22l-2.4 11H7.4z" /></clipPath>
+        <path d="M10 14c0-5 2-8 6-8s6 3 6 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <g clip-path="url(#b)"><rect x="4" y="13.5" width="24" height="12" fill="currentColor" /></g>
+        <path d="M5 14h22l-2.4 11H7.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+      </svg>
+      <p>Stocking the shelf</p>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
