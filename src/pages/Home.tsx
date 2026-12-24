@@ -34,8 +34,8 @@ export default function Home({ onReady }: { onReady: () => void }) {
           <div className="wall-top">
           <div className="wall-head">
             <h1>{title}</h1>
-            {category && <a className="text-link" {...link(`/c/${category}`)}>View as a list</a>}
             {gifts && <div className="kinds" role="group" aria-label="Kind of gift">{kinds}</div>}
+            <select className="cat-pick" aria-label="Filter carousel by category" value={category ?? ""} onChange={(e) => setCategory(e.target.value || null)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <select aria-label="Filter by price" value={price} onChange={(e) => setPrice(e.target.value)}>{PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           </div>
           <div className="chips" role="group" aria-label="Filter by category"><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Everything</button>{CATEGORIES.map((c) => <Fragment key={c.id}><button type="button" aria-pressed={category === c.id} onClick={(e) => { setCategory(c.id); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }}>{c.name}</button>{phone && gifts && c.id === "gifts" && kinds}</Fragment>)}</div>

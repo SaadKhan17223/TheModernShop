@@ -12,6 +12,7 @@ const centre = async (page: Page, sel: string, fy = 0.5) => { const b = (await p
 const onShelf = (page: Page) => page.evaluate(() => { const mid = document.querySelector(".shelf")!.getBoundingClientRect(), c = mid.left + mid.width / 2; const im = [...document.querySelectorAll<HTMLElement>(".slot-item img")].map((e) => ({ b: e.getBoundingClientRect(), id: (e.parentElement as HTMLElement).dataset.pid! })).sort((a, b) => Math.abs(a.b.left + a.b.width / 2 - c) - Math.abs(b.b.left + b.b.width / 2 - c))[0]; return { x: im.b.left + im.b.width / 2, y: im.b.top + im.b.height / 2, id: im.id }; });
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("modern-shop") ?? "{}").state as { items: { pid: string; x: number; z: number; y: number }[]; look: { mode: string; variant: string } });
 async function open(page: Page) { await page.goto("/"); await page.waitForSelector("#loader", { state: "detached" }); if (await page.getByLabel("Stop the shelf moving").isVisible()) await page.getByLabel("Stop the shelf moving").click(); }
+async function filterShelf(page: Page, name: string, isMobile: boolean) { if (isMobile) await page.locator(".chips").getByRole("button", { name, exact: true }).click(); else await page.getByLabel("Filter carousel by category").selectOption({ label: name }); }
 /** Fills the basket before the page loads. */
 const seed = (page: Page, items: object[], look = {}) => page.addInitScript(([i, l]) => { if (!localStorage.getItem("modern-shop")) localStorage.setItem("modern-shop", JSON.stringify({ state: { items: i, look: l }, version: 1 })); }, [items, look] as const);
 const vase = { uid: "a", pid: "round-ceramic-vase-blue-green", x: 0, y: 0, z: 0.3, rot: 0, scale: 1 };
@@ -59,11 +60,11 @@ test("basket styles and arrangement settings are remembered", async ({ page, isM
   await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect((await saved(page)).look).toMatchObject({ variant: "crate", mode: "packed" });
 });
 test("category filters the shelf in place", async ({ page, isMobile }) => {
-  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
+  await open(page); await filterShelf(page, "Shoes", isMobile);
   await expect(page.locator(".wall h1")).toHaveText("Shoes"); expect(new URL(page.url()).pathname).toBe("/");
 });
 test("a short category still scrolls endlessly", async ({ page, isMobile }) => {
-  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Stationery" }).click(); else await page.locator(".side").getByRole("button", { name: /Stationery/ }).click();
+  await open(page); await filterShelf(page, "Stationery", isMobile);
   const y = (await onShelf(page)).y, w = page.viewportSize()!.width, first = () => page.locator(".slot").first().getAttribute("data-i").then(Number), start = await first();
   for (let i = 0; i < 5; i++) await drag(page, { x: w - (isMobile ? 40 : 160), y }, { x: isMobile ? 40 : 420, y }, isMobile); await page.waitForTimeout(700); expect(await first()).toBeGreaterThan(start + 4);
   const edge = await page.locator(".slot").last().boundingBox(); expect(edge!.x + edge!.width).toBeGreaterThan(w - 20);
@@ -85,7 +86,7 @@ test("sidebar collapses to icons and remembers it", async ({ page, isMobile }) =
   test.skip(isMobile); await open(page); const w = () => page.locator(".side").evaluate((e) => e.getBoundingClientRect().width);
   await page.getByRole("button", { name: "Show category icons only" }).click(); await expect.poll(w).toBeLessThan(70);
   await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect(await w()).toBeLessThan(70);
-  await page.locator(".side").getByRole("button", { name: /Shoes/ }).click(); await expect(page.locator(".wall h1")).toHaveText("Shoes");
+  await page.locator(".side").getByRole("button", { name: /Shoes/ }).click(); await expect(page).toHaveURL(/\/c\/shoes$/);
   await page.getByRole("button", { name: "Show category names" }).click(); await expect.poll(w).toBeGreaterThan(190);
 });
 test("search, product page, cart and checkout work like a normal shop", async ({ page }) => {
@@ -95,6 +96,12 @@ test("search, product page, cart and checkout work like a normal shop", async ({
   await expect(page.locator(".lines li")).toHaveCount(1); await page.locator(".summary").getByRole("link", { name: "Checkout" }).click(); await page.getByRole("button", { name: "Place order" }).click(); await expect(page.locator(".field small")).toHaveCount(4);
   await page.getByLabel("Full name").fill("Test Shopper"); await page.getByLabel("Mobile number").fill("0300 1234567"); await page.getByLabel("Address").fill("House 1, Street 2"); await page.getByLabel("City").fill("Karachi"); await page.getByRole("button", { name: "Place order" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed"); await expect(page.locator(".done .sum b")).toHaveText("Rs 1,350"); await expect(page.locator(".cart-btn b")).toHaveText("0");
+});
+
+test("the sidebar opens a category as a list and leaves the carousel alone", async ({ page, isMobile }) => {
+  await open(page); if (isMobile) await page.getByRole("button", { name: "Categories", exact: true }).click(); await page.locator(".side").getByRole("button", { name: /Kitchen/ }).click();
+  await expect(page).toHaveURL(/\/c\/kitchen$/); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kitchen"); await expect(page.locator(".card")).toHaveCount(12);
+  await page.goBack(); await expect(page.locator(".wall h1")).toHaveText("Everything");
 });
 
 // ───────── Gifts and bouquets ─────────
@@ -114,7 +121,7 @@ test("all gifts unlock bouquets, and the choice is remembered", async ({ page, i
   await page.reload(); await page.waitForSelector("#loader", { state: "detached" }); expect((await saved(page)).look).toMatchObject({ variant: "hatbox", mode: "showcase" });
 });
 test("adding something that isn't a gift moves everything back to the last basket, with undo", async ({ page, isMobile }) => {
-  await seed(page, GIFTS, { variant: "cone", basket: { variant: "crate", color: 1 } }); await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Shoes" }).click(); else await page.locator(".side").getByRole("button", { name: /Shoes/ }).click();
+  await seed(page, GIFTS, { variant: "cone", basket: { variant: "crate", color: 1 } }); await open(page); await filterShelf(page, "Shoes", isMobile);
   await page.locator(".ticket-add").nth(1).evaluate((e: HTMLElement) => e.click()); await expect(page.locator(".toast")).toContainText("gifts only"); expect((await saved(page)).look).toMatchObject({ variant: "crate", mode: "rows" });
   await page.getByRole("button", { name: "Undo" }).click(); expect((await saved(page)).look.variant).toBe("cone"); expect((await saved(page)).items).toHaveLength(4);
 });
@@ -128,6 +135,6 @@ test("gifts can be placed by hand in a bouquet and dragged out", async ({ page, 
   const up = await onShelf(page); await page.waitForTimeout(400); await drag(page, { x: from.x + 45, y: from.y - 25 }, { x: up.x, y: up.y }, isMobile); s = await saved(page); expect(s.items).toHaveLength(1);
 });
 test("gifts can be narrowed to flowers", async ({ page, isMobile }) => {
-  await open(page); if (isMobile) await page.locator(".chips").getByRole("button", { name: "Gifts", exact: true }).click(); else await page.locator(".side").getByRole("button", { name: /Gifts/ }).click();
+  await open(page); await filterShelf(page, "Gifts", isMobile);
   await page.getByRole("button", { name: "Flowers", exact: true }).click(); await expect(page.locator(".shelf")).toHaveAttribute("aria-label", "Gifts, 12 products");
 });

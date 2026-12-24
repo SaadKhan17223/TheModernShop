@@ -4,11 +4,11 @@ import { go, useRoute } from "../router";
 import { useShop } from "../store";
 import { Icon } from "./Icon";
 
-/** On the shop floor a category filters the shelf in place. Everywhere else it opens that category's page. */
+/** Opens a category as a list page. The carousel has its own category filter. */
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { path } = useRoute(), shelf = useShop((s) => s.category), setCategory = useShop((s) => s.setCategory), theme = useShop((s) => s.theme), setTheme = useShop((s) => s.setTheme);
-  const home = path === "/", now = home ? shelf : path.startsWith("/c/") ? path.slice(3) : path === "/shop" ? null : undefined;
-  const pick = (id: string | null) => { onClose(); if (home) { setCategory(id); scrollTo({ top: 0, behavior: "smooth" }); } else go(id ? `/c/${id}` : "/shop"); };
+  const { path } = useRoute(), theme = useShop((s) => s.theme), setTheme = useShop((s) => s.setTheme);
+  const now = path.startsWith("/c/") ? path.slice(3) : path === "/shop" ? null : undefined;
+  const pick = (id: string | null) => { onClose(); go(id ? `/c/${id}` : "/shop"); };
   return (
     <>
       <div className={"scrim" + (open ? " on" : "")} onClick={onClose} />
