@@ -62,7 +62,7 @@ export function Shelf({ products, title, onPeek }: { products: Product[]; title:
         if (Math.abs(dy) > Math.abs(dx) * 0.9 && start.item && (dy > 0 || start.type === "mouse")) { pick(e); return; }
         start.how = Math.abs(dy) > Math.abs(dx) ? "page" : "scroll"; try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       }
-      if (start.how === "page") { scrollBy(0, -e.movementY); return; }
+      if (start.how === "page") return; // an upward swipe does nothing: the shop floor never scrolls
       if (loop) { m.current.pos = start.pos - dx / gap; hist.push({ x: e.clientX, t: performance.now() }); hist = hist.slice(-6); paint(); }
     };
     const up = (e: PointerEvent) => {

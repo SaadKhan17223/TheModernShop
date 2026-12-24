@@ -3,7 +3,7 @@ import { mixed, money, photo, PRODUCTS } from "../catalog";
 import { BASKET, isBouquet } from "../config/basket";
 import { CATEGORIES, GIFT_KINDS } from "../config/shop";
 import { BasketArrange, BasketStyles, BouquetStyles } from "../components/BasketTools";
-import { Card, Footer, Qty } from "../components/bits";
+import { Qty } from "../components/bits";
 import { Icon } from "../components/Icon";
 import { Peek } from "../components/Peek";
 import { Shelf } from "../components/Shelf";
@@ -25,7 +25,6 @@ export default function Home({ onReady }: { onReady: () => void }) {
   const makeBouquet = () => { setLook(look.bouquet ?? { variant: "cone", color: 0 }); setPanel("bouquet"); };
   const list = useMemo(() => { const r = PRICES.find((p) => p.id === price)!, all = PRODUCTS.filter((p) => (!category || p.category === category) && (!gifts || !kind || p.kind === kind) && p.price >= r.min && p.price < r.max); return category ? all : mixed(all); }, [category, price, kind, gifts]);
   const title = category ? CATEGORIES.find((c) => c.id === category)!.name : "Everything", total = subtotalOf(items);
-  const cheap = useMemo(() => mixed(PRODUCTS.filter((p) => p.price < 1500)).slice(0, 10), []);
   const kinds = [{ id: null, name: "All gifts" }, ...GIFT_KINDS].map((k) => <button type="button" key={k.name} className="kind" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.name}</button>);
   return (
     <>
@@ -60,9 +59,6 @@ export default function Home({ onReady }: { onReady: () => void }) {
         </div>
       </section>
       {peek && <Peek p={peek} onClose={() => setPeek(null)} />}
-      <section className="block"><div className="block-head"><h2>Under Rs 1,500</h2><a className="text-link" {...link("/shop?max=1500")}>See all</a></div><div className="grid">{cheap.map((p) => <Card key={p.id} p={p} />)}</div></section>
-      <section className="block"><div className="block-head"><h2>Shop by category</h2></div><div className="cats">{CATEGORIES.map((c) => <a key={c.id} {...link(`/c/${c.id}`)}><img src={photo(c.photo)} alt="" loading="lazy" /><span>{c.name}</span></a>)}</div></section>
-      <Footer />
     </>
   );
 }

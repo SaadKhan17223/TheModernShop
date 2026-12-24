@@ -30,7 +30,7 @@ export default function BasketCanvas({ items, look, interactive = false, onReady
 
   useEffect(() => {
     if (!interactive) return; const el = canvas.current!; let p: { x: number; y: number; lx: number; id: number; uid: string | null; moved: boolean } | null = null;
-    // A finger on a product moves the product; a finger beside it still scrolls the page.
+    // A finger on a product moves the product; a finger beside it turns the basket.
     const touch = (e: TouchEvent) => { if (stage.current?.hit(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault(); };
     const down = (e: PointerEvent) => { if (e.button) return; const uid = stage.current?.hit(e.clientX, e.clientY) ?? null; p = { x: e.clientX, y: e.clientY, lx: e.clientX, id: e.pointerId, uid, moved: false }; if (uid) try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } };
     const move = (e: PointerEvent) => {

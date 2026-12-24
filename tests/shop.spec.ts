@@ -21,13 +21,20 @@ let errors: string[] = [];
 test.beforeEach(({ page }) => { errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text())); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 640], [1024, 768], [768, 1024], [412, 915], [375, 667], [360, 640], [844, 390]])
+for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 640], [1024, 768], [768, 1024], [412, 915], [375, 667], [360, 640], [844, 390], [1366, 600], [320, 568]])
   test(`shelf, basket and checkout share one screen at ${w}x${h}`, async ({ page }, info) => {
     test.skip(info.project.name !== "laptop"); await page.setViewportSize({ width: w, height: h }); await seed(page, [vase]); await open(page);
     const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
     for (const s of [".shelf", ".basket", ".slip-foot .btn"]) { const b = await box(s); expect(b.y, s).toBeGreaterThanOrEqual(0); expect(b.y + b.height, s).toBeLessThanOrEqual(h + 1); expect(b.x + b.width, s).toBeLessThanOrEqual(w + 1); }
     expect((await box(".basket")).height).toBeGreaterThan(110); expect((await box(".slot-item img")).height).toBeGreaterThan(20);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Nothing overlaps: sidebar rows sit under each other, and the header stays above the shop floor.
+    if (w > 900) expect(await page.locator(".side li").evaluateAll((l) => l.every((e, i) => { const im = e.querySelector("img, svg")!.getBoundingClientRect(), b = e.getBoundingClientRect(); return b.height >= 28 && im.height <= b.height + 1 && (!i || b.top >= l[i - 1].getBoundingClientRect().bottom - 1); }))).toBe(true);
+    expect((await box(".search")).y + (await box(".search")).height).toBeLessThanOrEqual((await box(".floor")).y);
+    // The page itself can't move, whatever tries to scroll it.
+    await page.mouse.move(w / 2, h * 0.75); await page.mouse.wheel(0, 600); await page.evaluate(() => scrollTo(0, 500)); await page.waitForTimeout(100);
+    expect(await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight, document.querySelector(".foot") ? 1 : 0])).toEqual([0, 0, 0]);
+    if (w > 900) for (const s of [".side", ".panel"]) expect(await page.locator(s).evaluate((e) => e.scrollHeight - e.clientHeight), s).toBeLessThanOrEqual(1);
   });
 
 test("sideways drag scrolls the shelf both ways and never ends", async ({ page, isMobile }) => {
@@ -103,6 +110,8 @@ test("the sidebar opens a category as a list and leaves the carousel alone", asy
   await expect(page).toHaveURL(/\/c\/kitchen$/); await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kitchen"); await expect(page.locator(".card")).toHaveCount(12);
   await page.goBack(); await expect(page.locator(".wall h1")).toHaveText("Everything");
 });
+
+test("other pages still scroll", async ({ page }) => { await open(page); await page.goto("/c/kitchen"); await page.waitForSelector("#loader", { state: "detached" }); await page.evaluate(() => scrollTo(0, 400)); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); });
 
 // ───────── Gifts and bouquets ─────────
 const gift = (pid: string, i: number) => ({ uid: `g${i}`, pid, x: 0, y: 0, z: 0, rot: 0, scale: 1 });
