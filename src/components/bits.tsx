@@ -17,13 +17,24 @@ export function AddButton({ p, n = 1, wide = false }: { p: Product; n?: number; 
   const add = useShop((s) => s.add), [done, mark] = useJustAdded();
   return <button type="button" className={(wide ? "btn" : "btn small soft") + (done ? " done-add" : "")} aria-label={wide ? undefined : `Add ${p.name} to basket`} onClick={(e) => { const src = e.currentTarget.closest(".card, .product"); if (add(p.id, n)) { fly(src?.querySelector("img")); mark(); } }}><span className="add-was">{wide ? "Add to basket" : "Add"}</span><span className="add-now" aria-hidden={!done}><Icon n="check" s={wide ? 19 : 17} />{wide && "Added"}</span></button>;
 }
+/** Add turns into a quantity stepper once the product is in the basket. */
+function CardBuy({ p }: { p: Product }) {
+  const qty = useShop((s) => s.items.filter((i) => i.pid === p.id).length), [step, setStep] = useState(qty > 0);
+  useEffect(() => { if (!qty) { setStep(false); return; } const id = setTimeout(() => setStep(true), 1100); return () => clearTimeout(id); }, [qty > 0]); // eslint-disable-line -- lets the "added" tick finish first
+  return step && qty > 0 ? <Qty pid={p.id} qty={qty} name={p.name} /> : <AddButton p={p} />;
+}
+/** How close the basket is to free delivery. */
+export function FreeDelivery({ subtotal }: { subtotal: number }) {
+  const goal = SHOP.delivery.freeFrom, left = goal - subtotal;
+  return <div className={"free" + (left <= 0 ? " got" : "")}><p><Icon n="truck" s={17} />{left <= 0 ? "Free delivery unlocked" : <span><b>{money(left)}</b> away from free delivery</span>}</p><span className="free-bar"><span style={{ transform: `scaleX(${Math.min(1, subtotal / goal)})` }} /></span></div>;
+}
 export function Card({ p }: { p: Product }) {
   const img = useRef<HTMLImageElement>(null), open = link(`/p/${p.id}`, () => carry(img.current));
   return (
     <article className="card">
       <a className="card-img" {...open} tabIndex={-1} aria-hidden="true"><img ref={img} src={photo(p.id)} alt="" loading="lazy" decoding="async" /></a>
       <h3><a {...open}>{p.name}</a></h3>
-      <div className="card-foot"><b>{money(p.price)}</b><AddButton p={p} /></div>
+      <div className="card-foot"><b>{money(p.price)}</b><CardBuy p={p} /></div>
     </article>
   );
 }
@@ -33,8 +44,7 @@ export function Qty({ pid, qty, name }: { pid: string; qty: number; name: string
 }
 export function Totals({ subtotal, how = "standard" }: { subtotal: number; how?: "standard" | "express" }) {
   const fee = deliveryFee(subtotal, how);
-  return <dl className="totals"><div><dt>Items</dt><dd>{money(subtotal)}</dd></div><div><dt>Delivery</dt><dd>{fee ? money(fee) : "Free"}</dd></div><div className="sum"><dt>Total</dt><dd>{money(subtotal + fee)}</dd></div>
-    {how === "standard" && subtotal > 0 && subtotal < SHOP.delivery.freeFrom && <p className="hint">Add {money(SHOP.delivery.freeFrom - subtotal)} more for free delivery.</p>}</dl>;
+  return <dl className="totals"><div><dt>Items</dt><dd>{money(subtotal)}</dd></div><div><dt>Delivery</dt><dd>{fee ? money(fee) : "Free"}</dd></div><div className="sum"><dt>Total</dt><dd>{money(subtotal + fee)}</dd></div></dl>;
 }
 export function Toast() {
   const t = useShop((s) => s.toast), hush = useShop((s) => s.hush), undo = useShop((s) => s.undoLast);

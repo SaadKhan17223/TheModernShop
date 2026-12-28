@@ -3,7 +3,7 @@ import { mixed, photo, PRODUCTS } from "../catalog";
 import { BASKET, isBouquet } from "../config/basket";
 import { CATEGORIES, GIFT_KINDS } from "../config/shop";
 import { BasketArrange, BasketStyles, BouquetStyles } from "../components/BasketTools";
-import { Qty } from "../components/bits";
+import { FreeDelivery, Qty } from "../components/bits";
 import { Glide } from "../components/Glide";
 import { Icon } from "../components/Icon";
 import { Peek } from "../components/Peek";
@@ -34,12 +34,12 @@ export default function Home({ onReady }: { onReady: () => void }) {
         <div className="wall">
           <div className="wall-top">
           <div className="wall-head">
-            <h1>{title}</h1>
+            <h1>{title}</h1>{!gifts && <span className="how-many">{list.length} products</span>}
             {gifts && <Glide className="kinds" role="group" aria-label="Kind of gift">{kinds}</Glide>}
             <select className="cat-pick" aria-label="Filter carousel by category" value={category ?? ""} onChange={(e) => setCategory(e.target.value || null)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <select aria-label="Filter by price" value={price} onChange={(e) => setPrice(e.target.value)}>{PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           </div>
-          <div className="chips" role="group" aria-label="Filter by category"><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Everything</button>{CATEGORIES.map((c) => <Fragment key={c.id}><button type="button" aria-pressed={category === c.id} onClick={(e) => { setCategory(c.id); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }}>{c.name}</button>{phone && gifts && c.id === "gifts" && kinds}</Fragment>)}</div>
+          <div className="chips" role="group" aria-label="Filter by category"><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Everything</button>{CATEGORIES.map((c) => <Fragment key={c.id}><button type="button" aria-pressed={category === c.id} onClick={(e) => { setCategory(c.id); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }}><img src={photo(c.photo)} alt="" />{c.name}</button>{phone && gifts && c.id === "gifts" && kinds}</Fragment>)}</div>
           </div>
           {list.length ? <Shelf products={list} title={`${title}, ${list.length} products`} onPeek={setPeek} /> : <div className="shelf empty"><p>Nothing in {title.toLowerCase()} at this price.</p><button type="button" className="btn small" onClick={() => setPrice("all")}>Show any price</button></div>}
         </div>
@@ -55,8 +55,8 @@ export default function Home({ onReady }: { onReady: () => void }) {
           </div>
           <aside className="slip" aria-label={`Your ${noun}`}>
             <div className="slip-head"><h2>Your {noun}</h2>{items.length > 0 && <button type="button" className="text-link" onClick={clear}>Empty it</button>}</div>
-            <ul>{lines.map(({ p, qty }) => <li key={p.id}><img src={photo(p.id)} alt="" /><a {...link(`/p/${p.id}`)}>{p.name}</a><Qty pid={p.id} qty={qty} name={p.name} /></li>)}{!lines.length && <li className="none">Nothing here yet. Room for {BASKET.maxItems} items.</li>}</ul>
-            <div className="slip-foot"><a className="slip-sum" {...link("/cart")}><span>{items.length} item{items.length === 1 ? "" : "s"}</span><b><Roll value={total} /></b><em>View items</em></a><button type="button" className="btn" disabled={!items.length} onClick={() => go("/checkout")}>Checkout</button></div>
+            <ul>{lines.map(({ p, qty }) => <li key={p.id}><span className="tile"><img src={photo(p.id)} alt="" /></span><a {...link(`/p/${p.id}`)}>{p.name}</a><Qty pid={p.id} qty={qty} name={p.name} /></li>)}{!lines.length && <li className="none">Nothing here yet. This {noun} holds up to {BASKET.maxItems} items.</li>}</ul>
+            <div className="slip-foot">{items.length > 0 && <FreeDelivery subtotal={total} />}<a className="slip-sum" {...link("/cart")}><span>{items.length} item{items.length === 1 ? "" : "s"}</span><b><Roll value={total} /></b><em>View items</em></a><button type="button" className="btn" disabled={!items.length} onClick={() => go("/checkout")}>Checkout</button></div>
           </aside>
         </div>
       </section>

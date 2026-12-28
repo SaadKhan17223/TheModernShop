@@ -126,6 +126,16 @@ test("theme change and page changes work with and without motion", async ({ page
   }
 });
 
+test("a card's Add button becomes a stepper, and free delivery progress shows on the shop floor", async ({ page, isMobile }) => {
+  await page.goto("/c/shoes"); await page.waitForSelector("#loader", { state: "detached" }); const card = page.locator(".card").first(); await card.getByRole("button", { name: /^Add / }).click();
+  await card.getByRole("button", { name: "One more" }).click(); await expect(card.locator(".qty span")).toHaveText("2"); await card.getByRole("button", { name: "One less" }).click(); await card.getByRole("button", { name: /^Remove / }).click(); await expect(card.getByRole("button", { name: /^Add / })).toBeVisible();
+  await card.getByRole("button", { name: /^Add / }).click(); await page.locator(".logo").click(); if (!isMobile) await expect(page.locator(".free")).toContainText("Rs 2,001 away from free delivery");
+});
+test("photos stay inside their tiles", async ({ page }) => {
+  await seed(page, [vase, { ...vase, uid: "o", pid: "extra-virgin-olive-oil-250-ml" }]); await open(page);
+  expect(await page.locator(".side-img img, .slip .tile img").evaluateAll((l) => l.every((e) => { const a = e.getBoundingClientRect(), b = e.parentElement!.getBoundingClientRect(); return a.height <= b.height + 0.5 && a.bottom <= b.bottom + 0.5; }))).toBe(true);
+});
+
 // ───────── Gifts and bouquets ─────────
 const gift = (pid: string, i: number) => ({ uid: `g${i}`, pid, x: 0, y: 0, z: 0, rot: 0, scale: 1 });
 const GIFTS = ["red-rose-single-stem", "pink-rose-single-stem", "brown-teddy-bear-33-cm", "swiss-milk-chocolate-bar-100-g"].map(gift);

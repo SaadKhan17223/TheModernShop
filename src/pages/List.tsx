@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { mixed, PRODUCTS, search } from "../catalog";
+import { mixed, photo, PRODUCTS, search } from "../catalog";
 import { CATEGORIES, GIFT_KINDS } from "../config/shop";
 import { Card, Footer } from "../components/bits";
 import { go, link, useRoute } from "../router";
@@ -14,13 +14,13 @@ export default function List() {
   const inBase = CATEGORIES.filter((c) => base.some((p) => p.category === c.id)), title = path === "/search" ? `Results for “${q}”` : cat?.name ?? "All products";
   return (
     <div className="page">
-      <div className="list-head"><h1>{title}</h1><p>{list.length} product{list.length === 1 ? "" : "s"}</p></div>
+      <header className={"list-head" + (path === "/search" ? "" : " hero")}><div><h1>{title}</h1><p>{list.length} product{list.length === 1 ? "" : "s"}</p></div>{path !== "/search" && <div className="hero-row" aria-hidden="true">{base.slice(0, 5).map((p) => <img key={p.id} src={photo(p.id)} alt="" />)}</div>}</header>
       <div className="filters">
         {!cat && inBase.length > 1 && <label>Category<select value={only} onChange={(e) => set({ in: e.target.value })}><option value="">All</option>{inBase.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         {cat?.id === "gifts" && <label>Kind of gift<select value={kind} onChange={(e) => set({ kind: e.target.value })}><option value="">All</option>{GIFT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>}
-        <label>From Rs<input type="number" inputMode="numeric" min="0" step="100" placeholder="0" defaultValue={min ?? ""} key={`a${min}`} onBlur={(e) => set({ min: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /></label>
-        <label>To Rs<input type="number" inputMode="numeric" min="0" step="100" placeholder="Any" defaultValue={max ?? ""} key={`b${max}`} onBlur={(e) => set({ max: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /></label>
-        <label>Sort by<select value={sort} onChange={(e) => set({ sort: e.target.value })}><option value="">Featured</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option><option value="name">Name</option></select></label>
+        <label className="num">From Rs<input type="number" inputMode="numeric" min="0" step="100" placeholder="0" defaultValue={min ?? ""} key={`a${min}`} onBlur={(e) => set({ min: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /></label>
+        <label className="num">To Rs<input type="number" inputMode="numeric" min="0" step="100" placeholder="Any" defaultValue={max ?? ""} key={`b${max}`} onBlur={(e) => set({ max: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /></label>
+        <label className="sort">Sort by<select value={sort} onChange={(e) => set({ sort: e.target.value })}><option value="">Featured</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option><option value="name">Name</option></select></label>
         {(only || kind || min || max) && <button type="button" className="text-link" onClick={() => set({ in: "", kind: "", min: "", max: "" })}>Clear filters</button>}
       </div>
       {list.length ? <div className="grid">{list.map((p) => <Card key={p.id} p={p} />)}</div> : <div className="empty-page"><p>{path === "/search" && !base.length ? "No product matches those words. Check the spelling, or browse everything." : "No product fits these filters. Try a wider price range."}</p><a className="btn" {...link("/shop")}>Browse everything</a></div>}

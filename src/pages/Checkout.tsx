@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type FormEvent } from "react";
-import { money } from "../catalog";
+import { money, photo } from "../catalog";
 import { SHOP } from "../config/shop";
-import { Totals } from "../components/bits";
+import { FreeDelivery, Totals } from "../components/bits";
 import { go, link } from "../router";
 import { deliveryFee, subtotalOf, useLines, useShop } from "../store";
 const BasketCanvas = lazy(() => import("../components/BasketCanvas"));
@@ -27,11 +27,11 @@ export default function Checkout() {
       <div className="list-head"><h1>Checkout</h1></div>
       <form className="two" onSubmit={submit} noValidate>
         <div className="form">
-          <fieldset><legend>Where should it go?</legend>{FIELDS.map((x) => <label key={x.id} className="field"><span>{x.label}</span><input id={x.id} name={x.id} type={x.type ?? "text"} autoComplete={x.auto} aria-invalid={!!bad[x.id]} aria-describedby={bad[x.id] ? `${x.id}-e` : undefined} onChange={() => bad[x.id] && setBad(({ [x.id]: _, ...rest }) => rest)} />{bad[x.id] && <small id={`${x.id}-e`}>{bad[x.id]}</small>}</label>)}</fieldset>
-          <fieldset><legend>How fast?</legend>{(["standard", "express"] as const).map((k) => <label key={k} className="pick"><input type="radio" name="how" checked={how === k} onChange={() => setHow(k)} /><span>{k === "standard" ? "Standard, 3 to 5 days" : "Express, next day"}</span><b>{deliveryFee(sub, k) ? money(deliveryFee(sub, k)) : "Free"}</b></label>)}</fieldset>
-          <fieldset><legend>Payment</legend><label className="pick"><input type="radio" name="pay" defaultChecked /><span>Cash on delivery</span></label></fieldset>
+          <fieldset className="sheet"><legend>Where should it go?</legend>{FIELDS.map((x) => <label key={x.id} className={"field f-" + x.id}><span>{x.label}</span><input id={x.id} name={x.id} type={x.type ?? "text"} autoComplete={x.auto} aria-invalid={!!bad[x.id]} aria-describedby={bad[x.id] ? `${x.id}-e` : undefined} onChange={() => bad[x.id] && setBad(({ [x.id]: _, ...rest }) => rest)} />{bad[x.id] && <small id={`${x.id}-e`}>{bad[x.id]}</small>}</label>)}</fieldset>
+          <fieldset className="sheet"><legend>How fast?</legend>{(["standard", "express"] as const).map((k) => <label key={k} className="pick"><input type="radio" name="how" checked={how === k} onChange={() => setHow(k)} /><span>{k === "standard" ? "Standard, 3 to 5 days" : "Express, next day"}</span><b>{deliveryFee(sub, k) ? money(deliveryFee(sub, k)) : "Free"}</b></label>)}</fieldset>
+          <fieldset className="sheet"><legend>Payment</legend><label className="pick"><input type="radio" name="pay" defaultChecked /><span>Cash on delivery</span></label></fieldset>
         </div>
-        <aside className="summary"><div className="mini-basket"><Suspense fallback={null}><BasketCanvas items={items} look={look} /></Suspense></div><ul className="brief">{lines.map(({ p, qty }) => <li key={p.id}><span>{qty} × {p.name}</span><b>{money(p.price * qty)}</b></li>)}</ul><Totals subtotal={sub} how={how} /><button className="btn">Place order</button><p className="hint">{SHOP.name} is a demo. Nothing is charged, sent or delivered.</p></aside>
+        <aside className="summary"><div className="mini-basket"><Suspense fallback={null}><BasketCanvas items={items} look={look} /></Suspense></div><ul className="brief">{lines.map(({ p, qty }) => <li key={p.id}><span className="tile"><img src={photo(p.id)} alt="" />{qty > 1 && <i>{qty}</i>}</span><span>{qty > 1 && <span className="sr">{qty} × </span>}{p.name}</span><b>{money(p.price * qty)}</b></li>)}</ul>{how === "standard" && <FreeDelivery subtotal={sub} />}<Totals subtotal={sub} how={how} /><button className="btn">Place order</button><p className="hint">{SHOP.name} is a demo. Nothing is charged, sent or delivered.</p></aside>
       </form>
     </div>
   );

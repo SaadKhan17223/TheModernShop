@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { money, photo } from "../catalog";
-import { Footer, Qty, Totals } from "../components/bits";
+import { Footer, FreeDelivery, Qty, Totals } from "../components/bits";
 import { link } from "../router";
 import { subtotalOf, useLines, useShop } from "../store";
 const BasketCanvas = lazy(() => import("../components/BasketCanvas"));
@@ -13,7 +13,7 @@ export default function Cart() {
       <div className="list-head"><h1>Your basket</h1><p>{items.length} item{items.length === 1 ? "" : "s"}</p></div>
       <div className="two">
         <ul className="lines">{lines.map(({ p, qty }) => <li key={p.id}><a className="line-img" {...link(`/p/${p.id}`)} tabIndex={-1} aria-hidden="true"><img src={photo(p.id)} alt="" /></a><div><a {...link(`/p/${p.id}`)}>{p.name}</a><span>{money(p.price)} each</span></div><Qty pid={p.id} qty={qty} name={p.name} /><b>{money(p.price * qty)}</b></li>)}</ul>
-        <aside className="summary"><div className="mini-basket"><Suspense fallback={null}><BasketCanvas items={items} look={look} /></Suspense></div><a className="text-link" {...link("/")}>Rearrange it on the shop floor</a><Totals subtotal={subtotalOf(items)} /><a className="btn" {...link("/checkout")}>Checkout</a></aside>
+        <aside className="summary"><div className="mini-basket"><Suspense fallback={null}><BasketCanvas items={items} look={look} /></Suspense></div><a className="text-link" {...link("/")}>Rearrange it on the shop floor</a><FreeDelivery subtotal={subtotalOf(items)} /><Totals subtotal={subtotalOf(items)} /><a className="btn" {...link("/checkout")}>Checkout</a></aside>
       </div>
       <Footer />
     </div>

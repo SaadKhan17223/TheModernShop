@@ -9,8 +9,8 @@ import { useJustAdded } from "./bits";
 import { Icon } from "./Icon";
 
 function TicketAdd({ p }: { p: Product }) {
-  const add = useShop((s) => s.add), [done, mark] = useJustAdded();
-  return <button type="button" data-tap className={"ticket-add" + (done ? " done-add" : "")} aria-label={`Add ${p.name} to basket`} onClick={(e) => { const img = e.currentTarget.closest(".slot")?.querySelector("img"); fly(img); if (add(p.id)) mark(); }}><Icon n={done ? "check" : "plus"} s={17} /><span>{done ? "Added" : "Add"}</span></button>;
+  const add = useShop((s) => s.add), have = useShop((s) => s.items.filter((i) => i.pid === p.id).length), [done, mark] = useJustAdded();
+  return <button type="button" data-tap className={"ticket-add" + (done ? " done-add" : "")} aria-label={`Add ${p.name} to basket`} onClick={(e) => { const img = e.currentTarget.closest(".slot")?.querySelector("img"); fly(img); if (add(p.id)) mark(); }}><Icon n={done ? "check" : "plus"} s={17} /><span>{done ? "Added" : "Add"}</span>{have > 0 && !done && <i className="have-dot" key={have}>{have}</i>}</button>;
 }
 
 /**
@@ -101,7 +101,7 @@ export function Shelf({ products, title, onPeek }: { products: Product[]; title:
               <button type="button" className="slot-item" data-pick data-pid={p.id} aria-label={`${p.name}, ${money(p.price)}. Open details`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open.current(p.id); } }}>
                 <img src={photo(p.id)} alt="" width={Math.round(w)} height={Math.round(h)} draggable={false} decoding="async" />
               </button>
-              <div className="ticket"><span className="ticket-name">{p.name}</span><span className="ticket-row"><b>{money(p.price)}</b>
+              <div className="ticket"><span className="ticket-name" title={p.name}>{p.name}</span><span className="ticket-row"><b>{money(p.price)}</b>
                 <TicketAdd p={p} /></span></div>
             </div>
           );

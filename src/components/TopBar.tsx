@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, photo, search } from "../catalog";
-import { SHOP, THEMES } from "../config/shop";
+import { CATEGORIES, SHOP, THEMES } from "../config/shop";
 import { go, link, useRoute } from "../router";
 import { wash } from "../motion";
 import { useShop } from "../store";
@@ -18,6 +18,7 @@ function Search() {
       <input type="search" enterKeyHint="search" placeholder="Search the shop" aria-label="Search the shop" role="combobox" aria-expanded={show} aria-controls="hits" aria-activedescendant={at >= 0 ? `hit-${at}` : undefined} autoComplete="off" value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setAt(-1); }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((a) => Math.max(-1, Math.min(hits.length - 1, a + (e.key === "ArrowDown" ? 1 : -1)))); } }} />
+      {open && !q.trim() && <div className="hits browse"><p>Browse a category</p><div>{CATEGORIES.slice(0, 8).map((c) => <a key={c.id} {...link(`/c/${c.id}`, () => setOpen(false))}><span className="tile"><img src={photo(c.photo)} alt="" /></span>{c.name}</a>)}</div></div>}
       {show && <div className="hits" id="hits" role="listbox" aria-label="Suggestions">
         {hits.map((p, i) => <a key={p.id} id={`hit-${i}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""} {...link(`/p/${p.id}`, () => setOpen(false))}><span className="hit-img"><img src={photo(p.id)} alt="" /></span><span>{p.name}</span><b>{money(p.price)}</b></a>)}
         {hits.length ? <button type="submit" className="hits-all">See all results for “{q.trim()}”</button> : <p>Nothing matches “{q.trim()}”. Try a shorter word.</p>}

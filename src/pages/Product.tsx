@@ -22,7 +22,7 @@ export default function ProductPage({ id }: { id: string }) {
           {p.details.length > 0 && <ul className="details">{p.details.map((d) => <li key={d}><Icon n="check" s={17} />{d}</li>)}</ul>}
           <div className="buy"><div className="qty big" role="group" aria-label="Quantity"><button type="button" disabled={n <= 1} onClick={() => setN(n - 1)} aria-label="One less"><Icon n="minus" s={17} /></button><span>{n}</span><button type="button" disabled={n >= 10} onClick={() => setN(n + 1)} aria-label="One more"><Icon n="plus" s={17} /></button></div><AddButton p={p} n={n} wide /><button type="button" className="btn ghosted" onClick={() => { if (have || add(p.id, n)) go("/checkout"); }}>Buy now</button></div>
           {have > 0 && <p className="have">{have} in your basket. <a {...link("/")}>See it in the basket</a></p>}
-          <dl className="facts"><div><dt>Delivery</dt><dd>{money(SHOP.delivery.standard)}, or free from {money(SHOP.delivery.freeFrom)}</dd></div><div><dt>Returns</dt><dd>Within 7 days, unused and in its packaging</dd></div></dl>
+          <ul className="facts"><li><Icon n="truck" s={22} /><b>Delivery in 3 to 5 days</b><span>{money(SHOP.delivery.standard)}, free from {money(SHOP.delivery.freeFrom)}</span></li><li><Icon n="back" s={22} /><b>7 days to return</b><span>Unused, in its packaging</span></li><li><Icon n="cash" s={22} /><b>Cash on delivery</b><span>Pay when it arrives</span></li></ul>
         </div>
       </article>
       {more.length > 0 && <section className="block flat"><div className="block-head"><h2>More in {cat?.name.toLowerCase()}</h2><a className="text-link" {...link(`/c/${p.category}`)}>See all</a></div><div className="grid">{more.map((x) => <Card key={x.id} p={x} />)}</div></section>}
