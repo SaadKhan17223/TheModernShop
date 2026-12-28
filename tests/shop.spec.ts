@@ -136,6 +136,23 @@ test("photos stay inside their tiles", async ({ page }) => {
   expect(await page.locator(".side-img img, .slip .tile img").evaluateAll((l) => l.every((e) => { const a = e.getBoundingClientRect(), b = e.parentElement!.getBoundingClientRect(); return a.height <= b.height + 0.5 && a.bottom <= b.bottom + 0.5; }))).toBe(true);
 });
 
+test("banner titles never touch the photos, and no word is split across lines", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop"); test.setTimeout(180_000);
+  for (const path of ["/shop", ...["gifts", "electronics", "phones", "bags", "accessories", "shoes", "beauty", "grocery", "kitchen", "home", "sports", "toys", "tools", "stationery"].map((c) => `/c/${c}`)]) {
+    await page.setViewportSize({ width: 980, height: 900 }); await page.goto(path); await page.waitForSelector("#loader", { state: "detached" });
+    for (const width of [1440, 1100, 980, 905, 768, 412, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bad = await page.evaluate(() => {
+        const out: string[] = [], h = document.querySelector(".hero h1")!, r = document.createRange(); r.selectNodeContents(h); const t = r.getBoundingClientRect(), row = document.querySelector(".hero-row")!.getBoundingClientRect();
+        for (const im of document.querySelectorAll(".hero-row img")) { const b = im.getBoundingClientRect(); if (b.top < row.bottom - 1 && b.left < t.right) out.push("photo over title"); }
+        for (const el of document.querySelectorAll("h1, h3 a, .card-foot b, .btn")) for (const n of el.childNodes) if (n.nodeType === 3) for (const m of n.textContent!.matchAll(/[^\s-]+/g)) { r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1) out.push(`split: ${m[0]}`); }
+        if (document.documentElement.scrollWidth > innerWidth) out.push("page wider than screen"); return out;
+      });
+      expect(bad, `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});
+
 // ───────── Gifts and bouquets ─────────
 const gift = (pid: string, i: number) => ({ uid: `g${i}`, pid, x: 0, y: 0, z: 0, rot: 0, scale: 1 });
 const GIFTS = ["red-rose-single-stem", "pink-rose-single-stem", "brown-teddy-bear-33-cm", "swiss-milk-chocolate-bar-100-g"].map(gift);
