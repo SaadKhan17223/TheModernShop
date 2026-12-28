@@ -11,6 +11,7 @@ import { Credits, Help } from "./pages/Info";
 import List from "./pages/List";
 import NotFound from "./pages/NotFound";
 import Order from "./pages/Order";
+import Shared from "./pages/Shared";
 import Product from "./pages/Product";
 import { useRoute } from "./router";
 import { useShop } from "./store";
@@ -21,8 +22,8 @@ export function App({ onReady }: { onReady: () => void }) {
   useEffect(() => { if (path !== "/") onReady(); setMenu(false); }, [path]); // eslint-disable-line
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   const cat = path.startsWith("/c/") && CATEGORIES.find((c) => c.id === id), q = query.get("q");
-  useEffect(() => { const t = path.startsWith("/p/") ? byId(id)?.name : cat ? cat.name : ({ "/shop": "All products", "/search": `Search: ${q}`, "/cart": "Your basket", "/checkout": "Checkout", "/help": "Delivery and returns", "/credits": "Photo credits" } as Record<string, string>)[path]; document.title = t ? `${t} | ${SHOP.name}` : SHOP.name; }, [path, id, cat, q]);
-  const page = path === "/" ? <Home onReady={onReady} /> : path === "/shop" || path === "/search" || cat ? <List /> : path.startsWith("/p/") ? <Product id={id} /> : path === "/cart" ? <Cart /> : path === "/checkout" ? <Checkout /> : path.startsWith("/order/") ? <Order id={id} /> : path === "/help" ? <Help /> : path === "/credits" ? <Credits /> : <NotFound />;
+  useEffect(() => { const t = path.startsWith("/p/") ? byId(id)?.name : path.startsWith("/b/") ? "Shared with you" : cat ? cat.name : ({ "/shop": "All products", "/search": `Search: ${q}`, "/cart": "Your basket", "/checkout": "Checkout", "/help": "Delivery and returns", "/credits": "Photo credits" } as Record<string, string>)[path]; document.title = t ? `${t} | ${SHOP.name}` : SHOP.name; }, [path, id, cat, q]);
+  const page = path === "/" ? <Home onReady={onReady} /> : path === "/shop" || path === "/search" || cat ? <List /> : path.startsWith("/p/") ? <Product id={id} /> : path === "/cart" ? <Cart /> : path === "/checkout" ? <Checkout /> : path.startsWith("/order/") ? <Order id={id} /> : path.startsWith("/b/") ? <Shared variant={id} code={path.split("/")[3] ?? ""} /> : path === "/help" ? <Help /> : path === "/credits" ? <Credits /> : <NotFound />;
   return (
     <div className={"app" + (path === "/" ? " is-home" : "") + (slim ? " slim" : "")}>
       <a className="skip" href="#main">Skip to the shop</a>

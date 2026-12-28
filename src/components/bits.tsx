@@ -4,7 +4,7 @@ import { SHOP } from "../config/shop";
 import { useDrag } from "../drag";
 import { carry, fly } from "../motion";
 import { link } from "../router";
-import { deliveryFee, useShop } from "../store";
+import { deliveryFee, useShop, type How } from "../store";
 import { Icon } from "./Icon";
 
 /** True for a moment after a successful add, so the button can say so. */
@@ -42,7 +42,7 @@ export function Qty({ pid, qty, name }: { pid: string; qty: number; name: string
   const setQty = useShop((s) => s.setQty);
   return <div className="qty" role="group" aria-label={`Quantity of ${name}`}><button type="button" onClick={() => setQty(pid, qty - 1)} aria-label={qty === 1 ? `Remove ${name}` : "One less"}><Icon n={qty === 1 ? "trash" : "minus"} s={15} /></button><span aria-live="polite"><i key={qty}>{qty}</i></span><button type="button" onClick={() => setQty(pid, qty + 1)} aria-label="One more"><Icon n="plus" s={15} /></button></div>;
 }
-export function Totals({ subtotal, how = "standard" }: { subtotal: number; how?: "standard" | "express" }) {
+export function Totals({ subtotal, how = "standard" }: { subtotal: number; how?: How }) {
   const fee = deliveryFee(subtotal, how);
   return <dl className="totals"><div><dt>Items</dt><dd>{money(subtotal)}</dd></div><div><dt>Delivery</dt><dd>{fee ? money(fee) : "Free"}</dd></div><div className="sum"><dt>Total</dt><dd>{money(subtotal + fee)}</dd></div></dl>;
 }

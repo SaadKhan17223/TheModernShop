@@ -71,3 +71,10 @@ Flower photos: photographers from the TensorFlow flower photos set ([CC BY 2.0](
 Other sample product photos: [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), credited to Amazon.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Backgrounds were removed and photos cropped, resized and converted. The `source` column in `catalog/products.csv` holds each original item id. Keep the Photo credits page while you use these photos. Brand names on packaging belong to their owners.
 
 Fonts: Marcellus and Figtree (SIL Open Font License). 3D: three.js (MIT).
+
+## Sharing, gifts and link previews
+
+- **Share a basket:** the Share button turns the basket into a link (`src/share.ts`). The whole arrangement is inside the link, so no server or database is needed. Renaming a product's `id` breaks old links to it; the rest of that basket still opens.
+- **Gifts:** message length and the earliest and latest "day you choose" are in `src/config/shop.ts`.
+- **Link previews:** `npm run build` writes a page and a 1200x630 picture for every product, category and basket style (`scripts/previews.ts`). On Vercel the address is picked up by itself; elsewhere set `SITE_URL` or change `SHOP.url`. The pictures are JPEG because WhatsApp can't show AVIF. The shop never loads them.
+- If you add a basket style, add its id to the first rewrite in `vercel.json` and run `node scripts/render-baskets.mjs`.

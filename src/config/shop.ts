@@ -1,8 +1,13 @@
 /** Shop-wide settings. Change these, not the components. */
 export const SHOP = {
   name: "The Modern Shop",
+  /** The live address, used in link previews when the host doesn't supply one. */
+  url: "https://themodernshop.vercel.app",
   currency: "Rs",
-  delivery: { standard: 200, freeFrom: 5000, express: 450 },
+  delivery: { standard: 200, freeFrom: 5000, express: 450,
+    /** "On a day you choose": earliest and latest, in days from today. Costs the same as standard. */
+    chosenDay: { from: 5, to: 60 } },
+  gift: { messageMax: 200 },
 };
 
 /** Order here is the order in the sidebar. `photo` is the product id used as the category picture. */

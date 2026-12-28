@@ -10,21 +10,24 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export type Look = { variant: VariantId; color: number; mode: ArrangeMode; spacing: number; itemSize: number; snap: boolean;
   /** The basket to go back to when a bouquet is no longer possible, and the bouquet used last. */
   basket?: { variant: VariantId; color: number }; bouquet?: { variant: VariantId; color: number } };
-export type Order = { id: string; at: number; items: Item[]; look: Look; name: string; city: string; delivery: "standard" | "express"; total: number };
+export type Order = { id: string; at: number; items: Item[]; look: Look; name: string; city: string; delivery: How; total: number;
+  /** The chosen day (YYYY-MM-DD) and the gift card, when there are any. */
+  day?: string; gift?: { to: string; message: string } };
+export type How = "standard" | "express" | "day";
 type Spot = { x: number; y: number; z: number };
 type State = {
   items: Item[]; look: Look; theme: string; slim: boolean; orders: Order[]; category: string | null; selected: string | null; undo: { items: Item[]; look: Look } | null;
   toast: { text: string; undo: boolean; n: number; pid?: string } | null;
   add: (pid: string, n?: number, at?: Spot) => boolean; remove: (uid: string) => void; setQty: (pid: string, n: number) => void; clear: () => void; undoLast: () => void;
   place: (uid: string, at: Spot) => void; tweak: (uid: string, d: { rot?: number; scale?: number }) => void;
-  setLook: (l: Partial<Look>) => void; select: (uid: string | null) => void; setCategory: (c: string | null) => void; setTheme: (t: string) => void; toggleSlim: () => void; say: (text: string) => void; hush: () => void; order: (o: Order) => void;
+  setLook: (l: Partial<Look>) => void; select: (uid: string | null) => void; setCategory: (c: string | null) => void; setTheme: (t: string) => void; toggleSlim: () => void; say: (text: string) => void; hush: () => void; order: (o: Order) => void; take: (items: Item[], look: Look) => void;
 };
 /** Turns an automatic arrangement into stored positions, so one product can be moved without the rest jumping. */
 const freeze = (items: Item[], look: Look): Item[] => look.mode === "free" ? items : arrange(items, look).map(({ w, h, ...it }) => it);
 /** Bouquets are for gifts only: every product has to be from the gifts category, and there has to be at least one. */
 export const canBouquet = (items: Item[]) => items.length > 0 && items.every((i) => byId(i.pid)?.category === BOUQUET.category);
 /** Puts everything back in a basket as soon as the bouquet rule no longer holds. */
-const settle = (items: Item[], look: Look): Look => isBouquet(look.variant) && !canBouquet(items) ? { ...look, ...(look.basket ?? { variant: BASKET.defaults.variant, color: BASKET.defaults.color }), mode: "rows" } : look;
+export const settle = (items: Item[], look: Look): Look => isBouquet(look.variant) && !canBouquet(items) ? { ...look, ...(look.basket ?? { variant: BASKET.defaults.variant, color: BASKET.defaults.color }), mode: "rows" } : look;
 /** In a bouquet the product touched last sits in front. */
 const behind = (items: Item[], look: Look) => isBouquet(look.variant) ? items.map((i) => ({ ...i, z: Math.max(BOUQUET.area.back, i.z - 0.02) })) : items;
 let n = 0; const note = (text: string, undo = false, pid?: string) => ({ text, undo, pid, n: ++n });
@@ -52,6 +55,8 @@ export const useShop = create<State>()(persist((set, get) => ({
     const look = { ...s.look, ...l }, was = isBouquet(s.look.variant), is = isBouquet(look.variant); if (is && !canBouquet(s.items)) return {};
     if (is) look.bouquet = { variant: look.variant, color: look.color }; else look.basket = { variant: look.variant, color: look.color };
     if (was !== is) { look.mode = "rows"; return { look, selected: null }; } return { look, items: l.mode === "free" ? freeze(s.items, s.look) : s.items, selected: l.mode ? null : s.selected }; }),
+  /** Swaps in a basket someone shared. */
+  take: (list, l) => { const { items, look } = get(), mine = list.map((i) => ({ ...i, uid: uid() })), next = settle(mine, { ...look, ...l }), v = { variant: next.variant, color: next.color }; set({ items: mine, look: { ...next, ...(isBouquet(next.variant) ? { bouquet: v } : { basket: v }) }, undo: { items, look }, selected: null, toast: note(`The ${isBouquet(next.variant) ? "bouquet" : "basket"} is yours now`, items.length > 0) }); },
   select: (selected) => set({ selected }), setCategory: (category) => set({ category }), setTheme: (theme) => set({ theme }), toggleSlim: () => set((s) => ({ slim: !s.slim })),
   say: (text) => set({ toast: note(text) }), hush: () => set({ toast: null }),
   order: (o) => set((s) => ({ orders: [o, ...s.orders].slice(0, 10), items: [], look: settle([], s.look), undo: null, selected: null, toast: null })),
@@ -70,6 +75,6 @@ export const useShop = create<State>()(persist((set, get) => ({
 export type Line = { p: Product; qty: number };
 export const linesOf = (items: Item[]): Line[] => { const m = new Map<string, Line>(); items.forEach((i) => { const l = m.get(i.pid), p = byId(i.pid); if (l) l.qty++; else if (p) m.set(i.pid, { p, qty: 1 }); }); return [...m.values()]; };
 export const subtotalOf = (items: Item[]) => items.reduce((a, i) => a + (byId(i.pid)?.price ?? 0), 0);
-export const deliveryFee = (subtotal: number, how: "standard" | "express" = "standard") => !subtotal ? 0 : how === "express" ? SHOP.delivery.express : subtotal >= SHOP.delivery.freeFrom ? 0 : SHOP.delivery.standard;
+export const deliveryFee = (subtotal: number, how: How = "standard") => !subtotal ? 0 : how === "express" ? SHOP.delivery.express : subtotal >= SHOP.delivery.freeFrom ? 0 : SHOP.delivery.standard;
 export const useLines = () => { const items = useShop((s) => s.items); return useMemo(() => linesOf(items), [items]); };
 export const hexOf = (l: Look) => VARIANTS.find((v) => v.id === l.variant)!.colors[l.color].hex;

@@ -8,6 +8,7 @@ import { Glide } from "../components/Glide";
 import { Icon } from "../components/Icon";
 import { Peek } from "../components/Peek";
 import { Roll } from "../components/Roll";
+import { ShareButton } from "../components/Share";
 import { Shelf } from "../components/Shelf";
 import type { Product } from "../catalog";
 import { useDrag } from "../drag";
@@ -51,6 +52,7 @@ export default function Home({ onReady }: { onReady: () => void }) {
           <div className={"basket" + (drag?.over ? " over" : "")}>
             <Suspense fallback={null}><BasketCanvas items={items} look={look} interactive onReady={onReady} /></Suspense>
             {(!items.length || (drag && !drag.uid)) && !sheet && <p className={"basket-hint" + (drag ? " live" : "")}>{drag ? `Drop it in the ${noun}` : phone ? "Tap Add, or drag a product down here" : "Drag something down into the basket"}</p>}
+            {items.length > 0 && !drag && <ShareButton items={items} look={look} className="share-btn" />}
             <div className="basket-btns">{offer && <button type="button" className="basket-btn offer" onClick={makeBouquet}><Icon n="flower" s={20} />Make a bouquet</button>}<button type="button" className="basket-btn custom" onClick={() => { if (bouquet && panel === "basket") setPanel("bouquet"); setSheet(true); }}><Icon n="tune" s={18} />{offer ? "Customise" : `Customise ${noun}`}</button></div>
           </div>
           <aside className="slip" aria-label={`Your ${noun}`}>

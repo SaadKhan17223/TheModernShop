@@ -1,4 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { VARIANTS } from "../src/config/basket";
 
 /** Drags with a real mouse on laptops and real touch events on phones. */
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, touch: boolean, steps = 14) {
@@ -186,4 +188,35 @@ test("gifts can be placed by hand in a bouquet and dragged out", async ({ page, 
 test("gifts can be narrowed to flowers", async ({ page, isMobile }) => {
   await open(page); await filterShelf(page, "Gifts", isMobile);
   await page.getByRole("button", { name: "Flowers", exact: true }).click(); await expect(page.locator(".shelf")).toHaveAttribute("aria-label", "Gifts, 12 products");
+});
+
+// ───────── Sharing, gifts and link previews
+const byHand = [{ ...vase, x: -0.62, z: 0.21, rot: 24, scale: 1.3 }, { uid: "b", pid: "denim-sneakers-blue", x: 0.7, y: 0.3, z: -0.2, rot: -12, scale: 0.8 }, { uid: "c", pid: "denim-sneakers-blue", x: 0.1, y: 0, z: 0.4, rot: 0, scale: 1 }];
+test("a shared basket opens on another device exactly as it was arranged, and undo brings back your own", async ({ page, browser }) => {
+  await seed(page, byHand, { variant: "crate", color: 3, mode: "free", spacing: 0.4, itemSize: 1.15, snap: false }); await open(page);
+  await page.getByRole("button", { name: "Share this basket" }).click(); const url = await page.getByLabel("Link", { exact: true }).inputValue(); expect(url).toMatch(/\/b\/crate\/[0-9A-Za-z]+$/);
+  expect(await page.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href")).toContain(encodeURIComponent(url));
+  const c = await browser.newContext({ viewport: page.viewportSize() }), p = await c.newPage(); await seed(p, [vase]); await p.goto(url); await p.waitForSelector("#loader", { state: "detached" });
+  await expect(p.locator(".summary .brief li")).toHaveCount(2); expect((await saved(p)).items).toHaveLength(1); await p.getByRole("button", { name: "Change it first" }).click(); await expect(p).toHaveURL(/\/$/);
+  await expect.poll(async () => (await saved(p)).items.length).toBe(3); const got = await saved(p) as unknown as { items: typeof byHand; look: Record<string, unknown> };
+  expect(got.look).toMatchObject({ variant: "crate", color: 3, mode: "free" }); expect(got.look.itemSize).toBeCloseTo(1.15);
+  got.items.forEach((it, i) => { expect(it.pid).toBe(byHand[i].pid); for (const k of ["x", "y", "z", "scale"] as const) expect(Math.abs(it[k] - byHand[i][k])).toBeLessThan(0.002); expect(Math.abs(it.rot - byHand[i].rot)).toBeLessThan(0.1); });
+  await p.getByRole("button", { name: "Undo" }).click(); await expect.poll(async () => (await saved(p)).items.map((i) => i.pid)).toEqual([vase.pid]); await c.close();
+});
+test("a broken basket link says so instead of failing", async ({ page }) => {
+  for (const bad of ["/b/crate/10086Ofk", "/b/nothing/10086Ofkx", "/b/crate/%7E", "/b/crate"]) { await page.goto(bad); await page.waitForSelector("#loader", { state: "detached" }); await expect(page.getByRole("heading", { level: 1 }), bad).toHaveText("This basket didn't open"); }
+});
+test("a gift order takes a card message and a chosen day", async ({ page }) => {
+  await seed(page, [vase]); await page.goto("/checkout"); await page.waitForSelector("#loader", { state: "detached" }); await expect(page.getByText("Cash on delivery", { exact: true })).toBeVisible();
+  await page.getByLabel("It's a gift").check(); await page.getByLabel("On a day you choose").check(); await expect(page.getByText("Cash on delivery", { exact: true })).toHaveCount(0); await page.getByRole("button", { name: "Send this basket" }).click(); await expect(page.locator(".field small")).toHaveCount(7);
+  for (const [l, v] of [["Their full name", "Ayesha Malik"], ["Their mobile number", "0300 1234567"], ["Their address", "House 1, Street 2"], ["Their city", "Lahore"], ["Your name", "Saad Khan"], ["Your mobile number", "0300 1234567"], ["Message on the card", "Happy birthday!"]]) await page.getByLabel(l).fill(v);
+  const day = page.getByLabel("Deliver on"), min = (await day.getAttribute("min"))!; await day.fill("2020-01-01"); await page.getByRole("button", { name: "Send this basket" }).click(); await expect(page.locator(".field small")).toHaveCount(1);
+  await day.fill(min); await page.getByRole("button", { name: "Send this basket" }).click(); await expect(page.locator(".gift-card")).toContainText("Happy birthday!"); await expect(page.locator(".gift-card")).toContainText("From Saad to Ayesha"); await expect(page.locator(".receipt-facts")).toContainText("to Lahore");
+  expect(await page.evaluate(() => localStorage.getItem("modern-shop"))).not.toContain("1234567");
+});
+test("every product, category and basket has its own link preview", () => {
+  test.skip(test.info().project.name !== "laptop"); const list: { id: string; name: string }[] = JSON.parse(readFileSync("public/data/products.json", "utf8")), read = (f: string) => readFileSync(`dist/${f}`, "utf8"), pic = (h: string) => new URL(h.match(/og:image" content="([^"]+)"/)![1]).pathname;
+  for (const p of list) { const h = read(`p/${p.id}/index.html`); expect(h).toContain(`<meta property="og:title" content="${p.name.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />`); expect(existsSync("dist" + pic(h)), p.id).toBe(true); }
+  const rule = JSON.parse(readFileSync("vercel.json", "utf8")).rewrites[0].source.match(/\(([^)]+)\)/)[1].split("|"); expect(rule).toEqual(VARIANTS.map((v) => v.id)); for (const v of rule) expect(existsSync("dist" + pic(read(`b/${v}.html`)))).toBe(true);
+  const hash = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h % 62 ** 4; }; expect(new Set(list.map((p) => hash(p.id))).size, "two products share a link code: rename one id").toBe(list.length);
 });

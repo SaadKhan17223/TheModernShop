@@ -1,1 +1,1 @@
-{ "rewrites": [{ "source": "/((?!assets/|products/|baskets/|data/).*)", "destination": "/index.html" }] }
+{ "rewrites": [{ "source": "/b/:basket(wicker|market|wire|crate|gift|cone|layered|handtied|hatbox|vase)/:code", "destination": "/b/:basket.html" }, { "source": "/((?!assets/|products/|baskets/|data/|share/).*)", "destination": "/index.html" }] }
