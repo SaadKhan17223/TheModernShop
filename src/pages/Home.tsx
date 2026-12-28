@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { mixed, photo, PRODUCTS } from "../catalog";
 import { BASKET, isBouquet } from "../config/basket";
 import { CATEGORIES, GIFT_KINDS } from "../config/shop";
@@ -12,7 +12,6 @@ import { ShareButton } from "../components/Share";
 import { Shelf } from "../components/Shelf";
 import type { Product } from "../catalog";
 import { useDrag } from "../drag";
-import { still } from "../motion";
 import { usePhone } from "../phone";
 import { go, link } from "../router";
 import { canBouquet, subtotalOf, useLines, useShop } from "../store";
@@ -25,9 +24,6 @@ export default function Home({ onReady }: { onReady: () => void }) {
   const [price, setPrice] = useState("all"), [panel, setPanel] = useState<"basket" | "bouquet" | "arrange">("basket"), [sheet, setSheet] = useState(false), [peek, setPeek] = useState<Product | null>(null), phone = usePhone(), setLook = useShop((s) => s.setLook), [kind, setKind] = useState<string | null>(null);
   const gifts = category === "gifts", bouquet = isBouquet(look.variant), noun = bouquet ? "bouquet" : "basket", offer = !bouquet && canBouquet(items);
   useEffect(() => { if (category !== "gifts") setKind(null); }, [category]);
-  // Phones: keep the chosen category in view, also when coming back to this page with one already chosen.
-  const chips = useRef<HTMLDivElement>(null), settled = useRef(false);
-  useEffect(() => { const el = chips.current, on = el?.querySelector<HTMLElement>(':scope > [aria-pressed="true"]:not(.kind)'); if (el && on) el.scrollTo({ left: on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: settled.current && !still() ? "smooth" : "instant" }); settled.current = true; }, [category, phone]);
   const showGifts = () => { setCategory("gifts"); setPrice("all"); setSheet(false); };
   const makeBouquet = () => { setLook(look.bouquet ?? { variant: "cone", color: 0 }); setPanel("bouquet"); };
   const list = useMemo(() => { const r = PRICES.find((p) => p.id === price)!, all = PRODUCTS.filter((p) => (!category || p.category === category) && (!gifts || !kind || p.kind === kind) && p.price >= r.min && p.price < r.max); return category ? all : mixed(all); }, [category, price, kind, gifts]);
@@ -38,13 +34,13 @@ export default function Home({ onReady }: { onReady: () => void }) {
       <section className={"floor" + (sheet ? " editing" : "")} aria-label="Shop floor">
         <div className="wall">
           <div className="wall-top">
-          <div className="wall-head">
+          <div className={"wall-head" + (gifts ? " with-kind" : "")}>
             <h1>{title}</h1>{!gifts && <span className="how-many">{list.length} products</span>}
-            {gifts && <Glide className="kinds" role="group" aria-label="Kind of gift">{kinds}</Glide>}
+            {gifts && !phone && <Glide className="kinds" role="group" aria-label="Kind of gift">{kinds}</Glide>}
             <select className="cat-pick" aria-label="Filter carousel by category" value={category ?? ""} onChange={(e) => setCategory(e.target.value || null)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-            <span className={"price-pick" + (price === "all" ? "" : " on")}><span aria-hidden="true">Price</span><select aria-label="Filter by price" value={price} onChange={(e) => setPrice(e.target.value)}>{PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></span>
+            {gifts && phone && <select aria-label="Kind of gift" value={kind ?? ""} onChange={(e) => setKind(e.target.value || null)}><option value="">All gifts</option>{GIFT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>}
+            <select aria-label="Filter by price" value={price} onChange={(e) => setPrice(e.target.value)}>{PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           </div>
-          <div className="chips" ref={chips} role="group" aria-label="Filter by category"><button type="button" aria-pressed={!category} onClick={() => setCategory(null)}>Everything</button>{CATEGORIES.map((c) => <Fragment key={c.id}><button type="button" aria-pressed={category === c.id} onClick={(e) => { setCategory(c.id); }}><img src={photo(c.photo)} alt="" />{c.name}</button>{phone && gifts && c.id === "gifts" && kinds}</Fragment>)}</div>
           </div>
           {list.length ? <Shelf products={list} title={`${title}, ${list.length} products`} onPeek={setPeek} /> : <div className="shelf empty"><p>Nothing in {title.toLowerCase()} at this price.</p><button type="button" className="btn small" onClick={() => setPrice("all")}>Show any price</button></div>}
         </div>
