@@ -220,3 +220,25 @@ test("every product, category and basket has its own link preview", () => {
   const rule = JSON.parse(readFileSync("vercel.json", "utf8")).rewrites[0].source.match(/\(([^)]+)\)/)[1].split("|"); expect(rule).toEqual(VARIANTS.map((v) => v.id)); for (const v of rule) expect(existsSync("dist" + pic(read(`b/${v}.html`)))).toBe(true);
   const hash = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h % 62 ** 4; }; expect(new Set(list.map((p) => hash(p.id))).size, "two products share a link code: rename one id").toBe(list.length);
 });
+
+test("phone filters: categories never run into the price pill, and the chosen one stays in view", async ({ page, isMobile }) => {
+  test.skip(!isMobile); await open(page);
+  for (const width of [412, 360, 320]) {
+    await page.setViewportSize({ width, height: 780 }); const strip = (await page.locator(".chips").boundingBox())!, price = (await page.locator(".price-pick").boundingBox())!;
+    expect(strip.x + strip.width).toBeLessThanOrEqual(price.x); expect(price.x + price.width).toBeLessThanOrEqual(width); expect(price.width).toBeLessThan(100);
+    for (const name of ["Stationery", "Phone accessories", "Everything"]) {
+      await page.locator(".chips").getByRole("button", { name, exact: true }).evaluate((e: HTMLElement) => e.click());
+      await expect.poll(async () => { const b = (await page.locator('.chips > [aria-pressed="true"]').first().boundingBox())!; return b.x >= strip.x - 1 && b.x + b.width <= strip.x + strip.width - 10; }, { message: `${name} at ${width}px` }).toBe(true);
+    }
+  }
+  await page.locator(".chips").getByRole("button", { name: "Tools", exact: true }).evaluate((e: HTMLElement) => e.click()); await page.goto("/shop"); await page.waitForSelector("#loader", { state: "detached" });
+  await page.goto("/"); await page.waitForSelector("#loader", { state: "detached" }); await page.getByLabel("Filter by price").selectOption("low"); await expect(page.locator(".price-pick")).toHaveClass(/on/);
+});
+
+test("the basket hint stays between the side cards", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop"); await open(page);
+  for (const [width, height] of [[1440, 900], [1280, 640], [1024, 768], [980, 2000], [905, 700]]) {
+    await page.setViewportSize({ width, height }); const [hint, left, right] = await Promise.all([".basket-hint", ".panel", ".slip"].map(async (s) => (await page.locator(s).boundingBox())!));
+    expect(hint.x, `${width}px`).toBeGreaterThanOrEqual(left.x + left.width - 1); expect(hint.x + hint.width, `${width}px`).toBeLessThanOrEqual(right.x + 1);
+  }
+});

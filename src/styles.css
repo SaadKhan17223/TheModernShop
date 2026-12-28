@@ -287,3 +287,14 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance
 @media (max-width: 900px) { .share-btn { top: 8px; right: 10px; } .editing .share-btn { display: none; } .shared .mini-basket { height: 300px; } }
 @media (max-width: 400px) { .share-row { flex-direction: column; } }
 .sheet.pair.who { grid-template-columns: 1fr 1fr; }
+
+/* Price filter: a normal menu on laptops, a short "Price" pill on phones so the categories get the room */
+.price-pick { display: contents; } .price-pick > span { display: none; }
+@media (max-width: 900px) {
+  .chips { padding-right: 22px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px calc(100% - 26px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px calc(100% - 26px), transparent); }
+  .wall-head { padding-left: 4px; } .price-pick { position: relative; display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 15px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; font-weight: 600; } .price-pick > span { display: inline; }
+  .price-pick::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .price-pick.on { background: var(--ink); color: #fff; box-shadow: none; } .price-pick select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; font-size: 16px; } .price-pick:focus-within { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+}
+@media (max-width: 900px) and (max-height: 700px) { .price-pick { min-height: 36px; } }
+/* The hint stays inside the gap between the two cards */
+@media (min-width: 901px) { .basket-hint { font-size: clamp(15px, 1.45vw, 22px); white-space: normal; text-wrap: balance; text-align: center; left: 0; right: 0; transform: none; padding-inline: 8px; } }
