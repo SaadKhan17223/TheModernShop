@@ -264,3 +264,14 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance
 /* Phones on their side: shelf and basket next to each other */
 @media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) { :root { --top: 54px; } .top { flex-wrap: nowrap; } .search { order: 0; flex: 1; } .app { grid-template-columns: minmax(0, 1fr); } .floor { min-height: 0; grid-template: minmax(0, 1fr) / 1fr 1fr; } .editing { grid-template: minmax(0, 1fr) / 0 1fr; } .editing .counter { flex-direction: row; } .editing .panel { width: 52%; max-height: 100%; border-top: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; } }
+
+/* Order placed: confirmation first, then one receipt with everything else */
+.done { max-width: 520px; gap: 22px; } .done .btn { justify-self: stretch; } .done > .hint { text-align: center; margin-top: -8px; }
+.done-head { display: grid; justify-items: center; gap: 8px; text-align: center; } .done-head h1 { margin-top: 4px; } .done-head p { color: var(--soft); text-wrap: balance; }
+.receipt { background: #fff; border-radius: 26px; padding: 12px 12px 18px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rail) 55%, transparent); } .receipt .mini-basket { height: 230px; border-radius: 18px; } .receipt > :not(.mini-basket) { margin-inline: 10px; }
+.receipt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 14px; padding: 16px 0; } .receipt-facts dt { color: var(--soft); font-size: 14px; } .receipt-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: break-word; }
+.receipt-items { border-block: 1px solid var(--line); margin-bottom: 14px; } .receipt-items summary { display: flex; align-items: center; gap: 12px; min-height: 64px; cursor: pointer; font-weight: 600; list-style: none; border-radius: 12px; } .receipt-items summary::-webkit-details-marker { display: none; }
+.receipt-items summary::after { content: ""; width: 9px; height: 9px; margin: -5px 5px 0 auto; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s var(--out); } .receipt-items[open] summary::after { transform: translateY(5px) rotate(225deg); }
+.stack { display: flex; } .stack > span { width: 40px; height: 40px; border-radius: 12px; background: var(--wall-2); box-shadow: 0 0 0 2px #fff; display: grid; place-items: center; } .stack > span + span { margin-left: -10px; } .stack img { width: 30px; height: 30px; object-fit: contain; }
+.receipt .tile { width: 42px; height: 42px; } .receipt-items .brief { padding: 4px 0 16px; max-height: none; }
+@media (max-width: 900px) { .list-head.hero { padding-block: 12px; } .receipt .mini-basket { height: 190px; } .done-head h1 { font-size: 36px; } .done { gap: 18px; } }

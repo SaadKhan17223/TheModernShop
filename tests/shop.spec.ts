@@ -103,7 +103,7 @@ test("search, product page, cart and checkout work like a normal shop", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Extra virgin olive oil, 250 ml"); await page.getByRole("button", { name: "Add to basket" }).first().click(); await page.locator("#cart-btn").click();
   await expect(page.locator(".lines li")).toHaveCount(1); await page.locator(".summary").getByRole("link", { name: "Checkout" }).click(); await page.getByRole("button", { name: "Place order" }).click(); await expect(page.locator(".field small")).toHaveCount(4);
   await page.getByLabel("Full name").fill("Test Shopper"); await page.getByLabel("Mobile number").fill("0300 1234567"); await page.getByLabel("Address").fill("House 1, Street 2"); await page.getByLabel("City").fill("Karachi"); await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed"); await expect(page.locator(".done .sum b")).toHaveText("Rs 1,350"); await expect(page.locator(".cart-btn b")).toHaveText("0");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Order placed"); await expect(page.locator(".done .sum dd")).toHaveText("Rs 1,350"); await expect(page.locator(".receipt .brief li")).toBeVisible(); await page.locator(".receipt summary").click(); await expect(page.locator(".receipt .brief li")).toBeHidden(); await expect(page.locator(".cart-btn b")).toHaveText("0");
 });
 
 test("the sidebar opens a category as a list and leaves the carousel alone", async ({ page, isMobile }) => {
