@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { money, photo, search } from "../catalog";
 import { SHOP, THEMES } from "../config/shop";
 import { go, link, useRoute } from "../router";
+import { wash } from "../motion";
 import { useShop } from "../store";
 import { Icon } from "./Icon";
 
@@ -33,7 +34,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       <button type="button" className="icon-btn menu-btn" onClick={onMenu} aria-label="Categories"><Icon n="menu" s={22} /></button>
       <a className="logo" {...link("/")}><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M10 14c0-5 2-8 6-8s6 3 6 8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M5 14h22l-2.4 11H7.4z" fill="currentColor" /></svg><span>{SHOP.name}</span></a>
       <Search />
-      <div className="themes" role="radiogroup" aria-label="Colour theme">{THEMES.map((t) => <button type="button" key={t.id} role="radio" aria-checked={theme === t.id} aria-label={t.name} title={t.name} style={{ background: t.swatch }} onClick={() => setTheme(t.id)} />)}</div>
+      <div className="themes" role="radiogroup" aria-label="Colour theme">{THEMES.map((t) => <button type="button" key={t.id} role="radio" aria-checked={theme === t.id} aria-label={t.name} title={t.name} style={{ background: t.swatch }} onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); if (t.id !== theme) wash(() => { document.documentElement.dataset.theme = t.id; setTheme(t.id); }, b.left + b.width / 2, b.top + b.height / 2); }} />)}</div>
       <a className="cart-btn" id="cart-btn" {...link("/cart")} aria-label={`Basket, ${count} items`}><Icon n="basket" s={21} /><span className="cart-word">Basket</span><b key={count}>{count}</b></a>
     </header>
   );

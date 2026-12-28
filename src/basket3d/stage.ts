@@ -7,7 +7,7 @@ import { byId, photo } from "../catalog";
 import { bouquetDims, dims, type Placed } from "./layout";
 import { buildBasket, FLOOR, STEMS, TOPS } from "./models";
 
-type Card = { uid: string; group: THREE.Group; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shadow: THREE.Mesh; stem: THREE.Mesh; at: Placed; gone: boolean; held: boolean };
+type Card = { uid: string; group: THREE.Group; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shadow: THREE.Mesh; stem: THREE.Mesh; at: Placed; gone: boolean; held: boolean; wait: number };
 const RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 const loader = new THREE.TextureLoader(), textures = new Map<string, Promise<THREE.Texture>>();
 function texture(pid: string) {
@@ -24,6 +24,8 @@ export class BasketStage {
   private blob: THREE.Texture; private env: THREE.WebGLRenderTarget; private ro: ResizeObserver; private ray = new THREE.Raycaster(); private dead = false;
   private halo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
+  /** New products stay hidden until this moment, while their photo is still flying in from the shelf. */
+  arriveAt = 0;
   selected: string | null = null; onFrame: (() => void) | null = null;
   readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -60,7 +62,7 @@ export class BasketStage {
     const seen = new Set<string>();
     list.forEach((it) => {
       seen.add(it.uid); let c = this.cards.get(it.uid);
-      if (!c) { c = this.make(it); this.cards.set(it.uid, c); if (animate && !this.still) { c.group.position.set(it.x, this.base + it.y + 0.95, it.z); c.mesh.material.opacity = 0; } else this.snap(c); if (animate && !this.still) this.hop = Math.max(this.hop, 0.6); }
+      if (!c) { c = this.make(it); this.cards.set(it.uid, c); if (animate && !this.still) { c.group.position.set(it.x, this.base + it.y + 0.95, it.z); c.mesh.material.opacity = 0; } else this.snap(c); if (animate && !this.still) { if (this.arriveAt > performance.now()) c.wait = this.arriveAt; else this.hop = Math.max(this.hop, 0.6); } }
       c.gone = false; if (!c.held) c.at = it; else c.at = { ...it, x: c.at.x, y: c.at.y, z: c.at.z };
     });
     this.cards.forEach((c, uid) => { if (!seen.has(uid)) { c.gone = true; if (this.still) this.drop(uid); } }); this.wake();
@@ -72,7 +74,7 @@ export class BasketStage {
     texture(at.pid).then((t) => { m.map = t; m.needsUpdate = true; mesh.visible = true; this.wake(); }, () => {});
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.blob, transparent: true, depthWrite: false, opacity: 0.75 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
     const stem = new THREE.Mesh(this.rod, byId(at.pid)?.kind === "flower" ? this.green : this.wood); stem.visible = false;
-    group.add(shadow, mesh); this.world.add(group, stem); return { uid: at.uid, group, mesh, shadow, stem, at, gone: false, held: false };
+    group.add(shadow, mesh); this.world.add(group, stem); return { uid: at.uid, group, mesh, shadow, stem, at, gone: false, held: false, wait: 0 };
   }
   private snap(c: Card) { c.group.position.set(c.at.x, this.base + c.at.y, c.at.z); c.mesh.scale.set(c.at.w, c.at.h, 1); c.mesh.rotation.z = -c.at.rot * RAD; }
   private drop(uid: string) { const c = this.cards.get(uid); if (!c) return; this.world.remove(c.group, c.stem); c.mesh.geometry.dispose(); c.mesh.material.dispose(); this.cards.delete(uid); }
@@ -140,6 +142,7 @@ export class BasketStage {
     this.glow += (this.glowTo - this.glow) * k; if (!near(this.glow, this.glowTo, 0.01)) busy = true; this.halo.material.opacity = this.glow * 0.8;
     if (this.hop > 0) { this.hop = Math.max(0, this.hop - dt * 2.6); busy = true; } this.lift = Math.sin(this.hop * Math.PI) * 0.055; this.world.position.y = this.lift + this.glow * 0.03; this.world.scale.setScalar(1 + this.glow * 0.012);
     this.cards.forEach((c, uid) => {
+      if (c.wait) { busy = true; if (performance.now() < c.wait && !c.gone) { c.group.visible = c.stem.visible = false; return; } c.wait = 0; c.group.visible = true; this.hop = Math.max(this.hop, 0.6); }
       const p = c.group.position, a = c.at, f = c.held && !this.still ? Math.min(1, k * 1.9) : k, ty = this.base + a.y + (c.held ? 0.06 : 0);
       p.x += (a.x - p.x) * f; p.y += (ty - p.y) * f; p.z += (a.z - p.z) * f;
       const s = c.mesh.scale, r = -a.rot * RAD, o = c.gone ? 0 : 1; if (s.x === 1 && s.y === 1) s.set(a.w, a.h, 1);

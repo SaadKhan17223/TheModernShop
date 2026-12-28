@@ -1,14 +1,16 @@
+import type { CSSProperties } from "react";
 import { BASKETS, BOUQUETS, isBouquet, type ArrangeMode, type Holder } from "../config/basket";
 import { byId } from "../catalog";
 import { canBouquet, useShop } from "../store";
 import { live } from "../drag";
+import { Glide } from "./Glide";
 import { Icon } from "./Icon";
 
 function Styles({ list, label, locked = false }: { list: Holder[]; label: string; locked?: boolean }) {
   const look = useShop((s) => s.look), setLook = useShop((s) => s.setLook), v = list.find((x) => x.id === look.variant);
   return (
     <>
-      <div className={"variants" + (locked ? " locked" : "")} role="radiogroup" aria-label={label}>{list.map((x) => <button type="button" role="radio" disabled={locked} aria-checked={x.id === look.variant} key={x.id} onClick={() => setLook({ variant: x.id, color: x.id === look.variant ? look.color : 0 })}><img src={`/baskets/${x.id}.avif`} alt="" width="96" height="72" /><span>{x.name}</span></button>)}</div>
+      <Glide className={"variants" + (locked ? " locked" : "")} role="radiogroup" aria-label={label}>{list.map((x) => <button type="button" role="radio" disabled={locked} aria-checked={x.id === look.variant} key={x.id} onClick={() => setLook({ variant: x.id, color: x.id === look.variant ? look.color : 0 })}><img src={`/baskets/${x.id}.avif`} alt="" width="96" height="72" /><span>{x.name}</span></button>)}</Glide>
       {v && <div className="colors" role="radiogroup" aria-label={`${v.name} colour`}>{v.colors.map((c, i) => <button type="button" role="radio" aria-checked={i === look.color} key={c.hex} title={c.name} aria-label={c.name} style={{ background: c.hex }} onClick={() => setLook({ color: i })} />)}<span>{v.colors[look.color]?.name}</span></div>}
     </>
   );
@@ -40,11 +42,11 @@ export function BasketArrange() {
   const look = useShop((s) => s.look), setLook = useShop((s) => s.setLook), hand = look.mode === "free", modes = isBouquet(look.variant) ? BOUQUET_MODES : BASKET_MODES;
   return (
     <div className="tool">
-      <div className="modes" role="radiogroup" aria-label="Arrangement">{modes.map((m) => <button type="button" role="radio" aria-checked={m.id === look.mode} key={m.id} onClick={() => setLook({ mode: m.id })}>{m.name}</button>)}</div>
+      <Glide className="modes" role="radiogroup" aria-label="Arrangement">{modes.map((m) => <button type="button" role="radio" aria-checked={m.id === look.mode} key={m.id} onClick={() => setLook({ mode: m.id })}>{m.name}</button>)}</Glide>
       <p className="hint">{modes.find((m) => m.id === look.mode)!.hint}</p>
-      <label className="slide"><span>Item size</span><input type="range" min="0.7" max="1.3" step="0.05" value={look.itemSize} onChange={(e) => setLook({ itemSize: +e.target.value })} /></label>
+      <label className="slide"><span>Item size</span><input type="range" min="0.7" max="1.3" step="0.05" style={{ "--at": `${(look.itemSize - 0.7) / (1.3 - 0.7) * 100}%` } as CSSProperties} value={look.itemSize} onChange={(e) => setLook({ itemSize: +e.target.value })} /></label>
       {hand ? <label className="check"><input type="checkbox" checked={look.snap} onChange={(e) => setLook({ snap: e.target.checked })} /><span>Snap to a grid</span></label>
-        : <label className="slide"><span>Spacing</span><input type="range" min="0" max="1" step="0.05" value={look.spacing} onChange={(e) => setLook({ spacing: +e.target.value })} /></label>}
+        : <label className="slide"><span>Spacing</span><input type="range" min="0" max="1" step="0.05" style={{ "--at": `${(look.spacing - 0) / (1 - 0) * 100}%` } as CSSProperties} value={look.spacing} onChange={(e) => setLook({ spacing: +e.target.value })} /></label>}
       <div className="turn"><button type="button" onClick={() => live.stage?.turnBy(-19)}>Turn left</button><button type="button" onClick={() => live.stage?.faceFront()}>Front</button><button type="button" onClick={() => live.stage?.turnBy(19)}>Turn right</button></div>
     </div>
   );

@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { money, photo, type Product } from "../catalog";
 import { startDrag, useDrag } from "../drag";
 import { usePhone } from "../phone";
+import { carry, fly } from "../motion";
 import { go } from "../router";
 import { useShop } from "../store";
+import { useJustAdded } from "./bits";
 import { Icon } from "./Icon";
+
+function TicketAdd({ p }: { p: Product }) {
+  const add = useShop((s) => s.add), [done, mark] = useJustAdded();
+  return <button type="button" data-tap className={"ticket-add" + (done ? " done-add" : "")} aria-label={`Add ${p.name} to basket`} onClick={(e) => { const img = e.currentTarget.closest(".slot")?.querySelector("img"); fly(img); if (add(p.id)) mark(); }}><Icon n={done ? "check" : "plus"} s={17} /><span>{done ? "Added" : "Add"}</span></button>;
+}
 
 /**
  * The endless shelf. Sideways drag scrolls it, a downward drag (or press and hold) picks a product up.
@@ -15,13 +22,15 @@ export function Shelf({ products, title, onPeek }: { products: Product[]; title:
   const track = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [first, setFirst] = useState(0), [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const n = products.length, gap = Math.round(Math.max(box.w < 560 ? 136 : 150, Math.min(205, box.w / (box.w < 560 ? 2.3 : 6.2)))), loop = n > 1; // short lists repeat, so every category keeps moving
   const m = useRef({ pos: 0, v: 0, to: null as number | null, down: false, hover: false, focus: false, rest: 0, paused }), raf = useRef(0), idx = useRef(0);
-  const add = useShop((s) => s.add), dragging = useDrag((s) => s.drag);
+  const [fresh, setFresh] = useState(true), dragging = useDrag((s) => s.drag);
   m.current.paused = paused;
 
   useLayoutEffect(() => { const el = track.current!, ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); setBox({ w: el.clientWidth, h: el.clientHeight }); return () => ro.disconnect(); }, []);
   useEffect(() => { const s = m.current; s.pos = 0.5 - box.w / gap / 2; s.v = 0; s.to = null; idx.current = Math.floor(s.pos) - 1; setFirst(idx.current); }, [products, box.w > 0]); // eslint-disable-line -- starts with the first product in the middle
 
-  const open = useRef((_: string) => {}); open.current = (pid) => { const p = products.find((x) => x.id === pid); if (phone && p) onPeek(p); else go(`/p/${pid}`); };
+  const open = useRef((_: string) => {}); open.current = (pid) => { const p = products.find((x) => x.id === pid); if (phone && p) onPeek(p); else { carry([...track.current!.querySelectorAll(`[data-pid="${pid}"] img`)].find((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; })); go(`/p/${pid}`); } };
+  // Products step onto the shelf when the shop opens and whenever the filter changes, never while scrolling.
+  useEffect(() => { let id = 0; const enter = () => { setFresh(false); requestAnimationFrame(() => { setFresh(true); clearTimeout(id); id = window.setTimeout(() => setFresh(false), 900); }); }; enter(); addEventListener("shop-open", enter); return () => { clearTimeout(id); removeEventListener("shop-open", enter); }; }, [products]);
   const range = loop ? Math.ceil(box.w / gap) + 3 : n;
   const paint = useCallback(() => {
     const s = m.current, el = track.current; if (!el) return;
@@ -78,22 +87,22 @@ export function Shelf({ products, title, onPeek }: { products: Product[]; title:
 
   const step = (d: number) => { const s = m.current; s.v = 0; s.to = Math.round((s.to ?? s.pos) + box.w / gap / 2 - 0.5) - box.w / gap / 2 + 0.5 + d; };
   const slots = useMemo(() => Array.from({ length: Math.max(0, range) }, (_, k) => (loop ? first + k : k)), [first, range, loop]);
-  const tall = Math.max(60, box.h - (phone ? 108 : 78));
+  const tall = Math.max(60, box.h - (phone ? 112 : 84));
   return (
     <div className="shelf" role="group" aria-roledescription="carousel" aria-label={title}>
-      <div className={"shelf-track" + (dragging && !dragging.uid ? " busy" : "")} ref={track}
+      <div className={"shelf-track" + (fresh ? " fresh" : "") + (dragging && !dragging.uid ? " busy" : "")} ref={track}
         onPointerEnter={(e) => { if (e.pointerType === "mouse") m.current.hover = true; }} onPointerLeave={() => { m.current.hover = false; }}
         onFocus={(e) => { m.current.focus = e.target.matches(":focus-visible"); }} onBlur={() => { m.current.focus = false; }}
         onKeyDown={(e) => { if (loop && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); step(e.key === "ArrowRight" ? 1 : -1); } }}>
-        {box.w > 0 && n > 0 && slots.map((i) => {
+        {box.w > 0 && n > 0 && slots.map((i, order) => {
           const p = products[((i % n) + n) % n], k = 0.6 + 0.4 * Math.min(1, Math.max(0, (p.size - 6) / 45)) ** 0.6, w = Math.min(gap * 0.84, tall * k * p.ratio, gap * 0.95 * k * Math.max(1, p.ratio ** 0.3)), h = w / p.ratio;
           return (
-            <div className="slot" key={i} data-i={i} style={{ width: gap }}>
+            <div className="slot" key={i} data-i={i} style={{ width: gap, "--n": order } as CSSProperties}>
               <button type="button" className="slot-item" data-pick data-pid={p.id} aria-label={`${p.name}, ${money(p.price)}. Open details`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open.current(p.id); } }}>
                 <img src={photo(p.id)} alt="" width={Math.round(w)} height={Math.round(h)} draggable={false} decoding="async" />
               </button>
               <div className="ticket"><span className="ticket-name">{p.name}</span><span className="ticket-row"><b>{money(p.price)}</b>
-                <button type="button" data-tap className="ticket-add" onClick={() => add(p.id)} aria-label={`Add ${p.name} to basket`}><Icon n="plus" s={16} /><span>Add</span></button></span></div>
+                <TicketAdd p={p} /></span></div>
             </div>
           );
         })}

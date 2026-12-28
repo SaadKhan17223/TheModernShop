@@ -1,11 +1,13 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { mixed, money, photo, PRODUCTS } from "../catalog";
+import { mixed, photo, PRODUCTS } from "../catalog";
 import { BASKET, isBouquet } from "../config/basket";
 import { CATEGORIES, GIFT_KINDS } from "../config/shop";
 import { BasketArrange, BasketStyles, BouquetStyles } from "../components/BasketTools";
 import { Qty } from "../components/bits";
+import { Glide } from "../components/Glide";
 import { Icon } from "../components/Icon";
 import { Peek } from "../components/Peek";
+import { Roll } from "../components/Roll";
 import { Shelf } from "../components/Shelf";
 import type { Product } from "../catalog";
 import { useDrag } from "../drag";
@@ -33,7 +35,7 @@ export default function Home({ onReady }: { onReady: () => void }) {
           <div className="wall-top">
           <div className="wall-head">
             <h1>{title}</h1>
-            {gifts && <div className="kinds" role="group" aria-label="Kind of gift">{kinds}</div>}
+            {gifts && <Glide className="kinds" role="group" aria-label="Kind of gift">{kinds}</Glide>}
             <select className="cat-pick" aria-label="Filter carousel by category" value={category ?? ""} onChange={(e) => setCategory(e.target.value || null)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <select aria-label="Filter by price" value={price} onChange={(e) => setPrice(e.target.value)}>{PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           </div>
@@ -43,18 +45,18 @@ export default function Home({ onReady }: { onReady: () => void }) {
         </div>
         <div className="counter">
           <div className={"panel" + (sheet ? " open" : "")}>
-            <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={panel === "basket"} onClick={() => setPanel("basket")}>Basket</button><button type="button" role="tab" className={canBouquet(items) ? "" : "shut"} aria-selected={panel === "bouquet"} onClick={() => setPanel("bouquet")}>Bouquet</button><button type="button" role="tab" aria-selected={panel === "arrange"} onClick={() => setPanel("arrange")}>Arrange</button><button type="button" className="btn small sheet-x" onClick={() => setSheet(false)}>Done</button></div>
+            <div className="tabs-row"><Glide className="tabs" role="tablist"><button type="button" role="tab" aria-selected={panel === "basket"} onClick={() => setPanel("basket")}>Basket</button><button type="button" role="tab" className={canBouquet(items) ? "" : "shut"} aria-selected={panel === "bouquet"} onClick={() => setPanel("bouquet")}>Bouquet</button><button type="button" role="tab" aria-selected={panel === "arrange"} onClick={() => setPanel("arrange")}>Arrange</button></Glide><button type="button" className="btn small sheet-x" onClick={() => setSheet(false)}>Done</button></div>
             {panel === "basket" ? <BasketStyles /> : panel === "bouquet" ? <BouquetStyles onGifts={showGifts} /> : <BasketArrange />}
           </div>
           <div className={"basket" + (drag?.over ? " over" : "")}>
             <Suspense fallback={null}><BasketCanvas items={items} look={look} interactive onReady={onReady} /></Suspense>
-            {(!items.length || (drag && !drag.uid)) && !sheet && <p className="basket-hint">{drag ? `Drop it in the ${noun}` : phone ? "Tap Add, or drag a product down here" : "Drag something down into the basket"}</p>}
+            {(!items.length || (drag && !drag.uid)) && !sheet && <p className={"basket-hint" + (drag ? " live" : "")}>{drag ? `Drop it in the ${noun}` : phone ? "Tap Add, or drag a product down here" : "Drag something down into the basket"}</p>}
             <div className="basket-btns">{offer && <button type="button" className="basket-btn offer" onClick={makeBouquet}><Icon n="flower" s={20} />Make a bouquet</button>}<button type="button" className="basket-btn custom" onClick={() => { if (bouquet && panel === "basket") setPanel("bouquet"); setSheet(true); }}><Icon n="tune" s={18} />{offer ? "Customise" : `Customise ${noun}`}</button></div>
           </div>
           <aside className="slip" aria-label={`Your ${noun}`}>
             <div className="slip-head"><h2>Your {noun}</h2>{items.length > 0 && <button type="button" className="text-link" onClick={clear}>Empty it</button>}</div>
             <ul>{lines.map(({ p, qty }) => <li key={p.id}><img src={photo(p.id)} alt="" /><a {...link(`/p/${p.id}`)}>{p.name}</a><Qty pid={p.id} qty={qty} name={p.name} /></li>)}{!lines.length && <li className="none">Nothing here yet. Room for {BASKET.maxItems} items.</li>}</ul>
-            <div className="slip-foot"><a className="slip-sum" {...link("/cart")}><span>{items.length} item{items.length === 1 ? "" : "s"}</span><b>{money(total)}</b><em>View items</em></a><button type="button" className="btn" disabled={!items.length} onClick={() => go("/checkout")}>Checkout</button></div>
+            <div className="slip-foot"><a className="slip-sum" {...link("/cart")}><span>{items.length} item{items.length === 1 ? "" : "s"}</span><b><Roll value={total} /></b><em>View items</em></a><button type="button" className="btn" disabled={!items.length} onClick={() => go("/checkout")}>Checkout</button></div>
           </aside>
         </div>
       </section>

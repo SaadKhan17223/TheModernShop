@@ -51,8 +51,13 @@ White backgrounds are removed and each photo becomes two AVIF files (about 10 KB
 
 To add a basket, write a builder in `src/basket3d/models.ts`, list it in `src/config/basket.ts`, then run `node scripts/render-baskets.mjs` for its picture.
 
+## Going back to an earlier look
+
+The version before the visual redesign is saved as the branch `backup/v1-stable` (commit `4b3de18`). To look at it: `git switch backup/v1-stable`. To return to it for good, revert the redesign commit on `main` with `git revert <commit>` and push.
+
 ## Where things are
 
+- `src/motion.ts`: page and theme transitions, and photos flying into the basket (all off for people who prefer reduced motion)
 - `src/components/Shelf.tsx`: the endless shelf and its gestures
 - `src/drag.ts`: drag and drop between shelf and basket
 - `src/basket3d/`: basket models, automatic arrangements, 3D drawing
@@ -65,4 +70,4 @@ Flower photos: photographers from the TensorFlow flower photos set ([CC BY 2.0](
 
 Other sample product photos: [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), credited to Amazon.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Backgrounds were removed and photos cropped, resized and converted. The `source` column in `catalog/products.csv` holds each original item id. Keep the Photo credits page while you use these photos. Brand names on packaging belong to their owners.
 
-Fonts: Gabarito and Figtree (SIL Open Font License). 3D: three.js (MIT).
+Fonts: Marcellus and Figtree (SIL Open Font License). 3D: three.js (MIT).

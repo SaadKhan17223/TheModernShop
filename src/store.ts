@@ -14,7 +14,7 @@ export type Order = { id: string; at: number; items: Item[]; look: Look; name: s
 type Spot = { x: number; y: number; z: number };
 type State = {
   items: Item[]; look: Look; theme: string; slim: boolean; orders: Order[]; category: string | null; selected: string | null; undo: { items: Item[]; look: Look } | null;
-  toast: { text: string; undo: boolean; n: number } | null;
+  toast: { text: string; undo: boolean; n: number; pid?: string } | null;
   add: (pid: string, n?: number, at?: Spot) => boolean; remove: (uid: string) => void; setQty: (pid: string, n: number) => void; clear: () => void; undoLast: () => void;
   place: (uid: string, at: Spot) => void; tweak: (uid: string, d: { rot?: number; scale?: number }) => void;
   setLook: (l: Partial<Look>) => void; select: (uid: string | null) => void; setCategory: (c: string | null) => void; setTheme: (t: string) => void; toggleSlim: () => void; say: (text: string) => void; hush: () => void; order: (o: Order) => void;
@@ -27,7 +27,7 @@ export const canBouquet = (items: Item[]) => items.length > 0 && items.every((i)
 const settle = (items: Item[], look: Look): Look => isBouquet(look.variant) && !canBouquet(items) ? { ...look, ...(look.basket ?? { variant: BASKET.defaults.variant, color: BASKET.defaults.color }), mode: "rows" } : look;
 /** In a bouquet the product touched last sits in front. */
 const behind = (items: Item[], look: Look) => isBouquet(look.variant) ? items.map((i) => ({ ...i, z: Math.max(BOUQUET.area.back, i.z - 0.02) })) : items;
-let n = 0; const note = (text: string, undo = false) => ({ text, undo, n: ++n });
+let n = 0; const note = (text: string, undo = false, pid?: string) => ({ text, undo, pid, n: ++n });
 
 export const useShop = create<State>()(persist((set, get) => ({
   items: [], look: { ...BASKET.defaults }, theme: THEMES[0].id, slim: false, orders: [], category: null, selected: null, undo: null, toast: null,
@@ -37,12 +37,12 @@ export const useShop = create<State>()(persist((set, get) => ({
     const free = !!at || look.mode === "free", bouquet = isBouquet(look.variant); let list = free ? behind(freeze(items, look), look) : items;
     for (let i = 0; i < qty; i++) { const p = at ?? (free ? openSpot(list, look.variant) : { x: 0, y: 0, z: 0 }); list = [...list, { uid: uid(), pid, ...p, rot: 0, scale: 1 }]; }
     const next = settle(list, free ? { ...look, mode: "free" } : look), left = bouquet && !isBouquet(next.variant);
-    set({ items: list, look: next, undo: { items, look }, toast: left ? note(`Bouquets are for gifts only, so everything is back in a basket`, true) : note(`${name} is in your ${bouquet ? "bouquet" : "basket"}`) }); return true;
+    set({ items: list, look: next, undo: { items, look }, toast: left ? note(`Bouquets are for gifts only, so everything is back in a basket`, true) : note(`${name} is in your ${bouquet ? "bouquet" : "basket"}`, false, pid) }); return true;
   },
-  remove: (id) => { const { items, look } = get(), it = items.find((i) => i.uid === id), rest = items.filter((i) => i.uid !== id); if (it) set({ items: rest, look: settle(rest, look), undo: { items, look }, selected: null, toast: note(`${byId(it.pid)?.name ?? "Item"} removed`, true) }); },
+  remove: (id) => { const { items, look } = get(), it = items.find((i) => i.uid === id), rest = items.filter((i) => i.uid !== id); if (it) set({ items: rest, look: settle(rest, look), undo: { items, look }, selected: null, toast: note(`${byId(it.pid)?.name ?? "Item"} removed`, true, it.pid) }); },
   setQty: (pid, q) => {
     const { items, look } = get(), mine = items.filter((i) => i.pid === pid); if (q > mine.length) { get().add(pid, q - mine.length); return; }
-    const drop = new Set(mine.slice(Math.max(0, q)).map((i) => i.uid)); const rest = items.filter((i) => !drop.has(i.uid)); if (drop.size) set({ items: rest, look: settle(rest, look), undo: { items, look }, selected: null, toast: q <= 0 ? note(`${byId(pid)?.name} removed`, true) : null });
+    const drop = new Set(mine.slice(Math.max(0, q)).map((i) => i.uid)); const rest = items.filter((i) => !drop.has(i.uid)); if (drop.size) set({ items: rest, look: settle(rest, look), undo: { items, look }, selected: null, toast: q <= 0 ? note(`${byId(pid)?.name} removed`, true, pid) : null });
   },
   clear: () => { const { items, look } = get(); if (items.length) set({ items: [], look: settle([], look), undo: { items, look }, selected: null, toast: note("All taken out", true) }); },
   undoLast: () => { const u = get().undo; if (u) set({ ...u, undo: null, toast: null }); },

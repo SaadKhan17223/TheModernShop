@@ -1,3 +1,4 @@
+import { swap } from "./motion";
 import { useSyncExternalStore, type MouseEvent } from "react";
 
 const subs = new Set<() => void>();
@@ -6,8 +7,10 @@ addEventListener("popstate", emit);
 
 export function go(to: string, replace = false) {
   if (to === location.pathname + location.search) return;
+  const from = location.pathname;
   history[replace ? "replaceState" : "pushState"](null, "", to);
-  emit(); if (!replace) scrollTo({ top: 0, behavior: "instant" });
+  const show = () => { emit(); if (!replace) scrollTo({ top: 0, behavior: "instant" }); };
+  if (from === location.pathname) show(); else swap(show);
 }
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const snap = () => location.pathname + location.search;

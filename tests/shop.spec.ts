@@ -34,6 +34,7 @@ for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 640], [1024, 768], [768,
     // The page itself can't move, whatever tries to scroll it.
     await page.mouse.move(w / 2, h * 0.75); await page.mouse.wheel(0, 600); await page.evaluate(() => scrollTo(0, 500)); await page.waitForTimeout(100);
     expect(await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight, document.querySelector(".foot") ? 1 : 0])).toEqual([0, 0, 0]);
+    if (w > 900) expect(await page.locator(".tabs-row").evaluate((e) => e.scrollWidth - e.clientWidth), "tabs").toBeLessThanOrEqual(0);
     if (w > 900) for (const s of [".side", ".panel"]) expect(await page.locator(s).evaluate((e) => e.scrollHeight - e.clientHeight), s).toBeLessThanOrEqual(1);
   });
 
@@ -112,6 +113,18 @@ test("the sidebar opens a category as a list and leaves the carousel alone", asy
 });
 
 test("other pages still scroll", async ({ page }) => { await open(page); await page.goto("/c/kitchen"); await page.waitForSelector("#loader", { state: "detached" }); await page.evaluate(() => scrollTo(0, 400)); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); });
+
+test("adding from the shelf flies the photo into the basket and confirms on the button", async ({ page, isMobile }) => {
+  await open(page); const b = page.locator(".ticket-add").nth(isMobile ? 1 : 2); await b.evaluate((e: HTMLElement) => e.click());
+  await expect(page.locator(".ticket-add.done-add")).toHaveCount(1); await expect(page.locator(".flying")).toHaveCount(0); await expect(page.locator(".ticket-add.done-add")).toHaveCount(0); await expect(page.locator(".cart-btn b")).toHaveText("1");
+});
+test("theme change and page changes work with and without motion", async ({ page, isMobile }) => {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion }); await open(page); if (isMobile) await page.getByRole("button", { name: "Categories", exact: true }).click();
+    await page.locator(isMobile ? ".side .themes" : ".top .themes").getByRole("radio", { name: reducedMotion === "reduce" ? "Lemon" : "Sky" }).click(); await expect(page.locator("html")).toHaveAttribute("data-theme", reducedMotion === "reduce" ? "lemon" : "sky");
+    await page.goto("/c/home"); await page.waitForSelector("#loader", { state: "detached" }); await page.locator(".card h3 a").first().click(); await expect(page.locator(".product-img img")).toBeVisible(); await page.goBack(); await expect(page.locator(".card").first()).toBeVisible();
+  }
+});
 
 // ───────── Gifts and bouquets ─────────
 const gift = (pid: string, i: number) => ({ uid: `g${i}`, pid, x: 0, y: 0, z: 0, rot: 0, scale: 1 });

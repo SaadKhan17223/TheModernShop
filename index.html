@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Pick products off the shelf, drop them into a 3D basket and arrange it your way." />
-    <meta name="theme-color" content="#e4f0dd" />
+    <meta name="theme-color" content="#f4f8f1" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/data/products.json" as="fetch" crossorigin />
@@ -14,12 +14,12 @@
       try { var t = JSON.parse(localStorage.getItem("modern-shop")).state.theme; if (t) document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
     <style>
-      #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; background: #eef6ea; color: #1d4033; font: 500 15px/1.4 system-ui, sans-serif; transition: opacity 0.4s; }
-      [data-theme="sky"] #loader { background: #eaf4fb; color: #1b3a55; } [data-theme="blossom"] #loader { background: #fdf0f3; color: #54243a; } [data-theme="lemon"] #loader { background: #fdf8e1; color: #46390f; }
+      #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; background: #f4f8f1; color: #17392d; font: 500 15px/1.4 system-ui, sans-serif; transition: opacity 0.45s, transform 0.45s cubic-bezier(0.23, 1, 0.32, 1); }
+      [data-theme="sky"] #loader { background: #f2f7fb; color: #17334d; } [data-theme="blossom"] #loader { background: #fcf5f7; color: #4c1f34; } [data-theme="lemon"] #loader { background: #fcfaee; color: #40340e; }
       #loader.out { opacity: 0; pointer-events: none; } #loader p { margin: 0; max-width: 30ch; text-align: center; }
       #loader svg { width: 84px; overflow: visible; } #loader-bar { --p: 0.04; }
       #loader-bar rect { transform: scaleY(var(--p)); transform-origin: 0 25px; transition: transform 0.35s ease-out; }
-      #loader button { font: inherit; padding: 9px 18px; border: 0; border-radius: 9px; background: #1d4033; color: #fff; }
+      #loader button { font: inherit; padding: 9px 18px; border: 0; border-radius: 99px; background: #17392d; color: #fff; }
       @media (prefers-reduced-motion: reduce) { #loader, #loader-bar rect { transition: none; } }
     </style>
   </head>

@@ -1,34 +1,35 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { money, photo, type Product } from "../catalog";
 import { SHOP } from "../config/shop";
 import { useDrag } from "../drag";
+import { carry, fly } from "../motion";
 import { link } from "../router";
 import { deliveryFee, useShop } from "../store";
 import { Icon } from "./Icon";
 
-/** Sends a small copy of the photo to the basket button. */
-function fly(from: Element | null) {
-  const to = document.getElementById("cart-btn"), im = from?.querySelector("img"); if (!im || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const a = im.getBoundingClientRect(), b = to.getBoundingClientRect(), c = im.cloneNode() as HTMLImageElement; c.className = "flying"; c.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`; document.body.append(c);
-  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2, k = 26 / Math.max(a.width, 1);
-  c.animate([{ transform: "none" }, { transform: `translate(${dx * 0.55}px,${dy * 0.75 - 50}px) scale(${(1 + k) / 2})`, offset: 0.55 }, { transform: `translate(${dx}px,${dy}px) scale(${k})`, opacity: 0.4 }], { duration: 560, easing: "cubic-bezier(.4,0,.3,1)" }).onfinish = () => c.remove();
+/** True for a moment after a successful add, so the button can say so. */
+export function useJustAdded() {
+  const [on, setOn] = useState(false), id = useRef(0);
+  useEffect(() => () => clearTimeout(id.current), []);
+  return [on, () => { setOn(true); clearTimeout(id.current); id.current = window.setTimeout(() => setOn(false), 1100); }] as const;
 }
 export function AddButton({ p, n = 1, wide = false }: { p: Product; n?: number; wide?: boolean }) {
-  const add = useShop((s) => s.add);
-  return <button type="button" className={wide ? "btn" : "btn small"} aria-label={wide ? undefined : `Add ${p.name} to basket`} onClick={(e) => { const src = e.currentTarget.closest(".card, .product"); if (add(p.id, n)) fly(src); }}>{wide ? "Add to basket" : "Add"}</button>;
+  const add = useShop((s) => s.add), [done, mark] = useJustAdded();
+  return <button type="button" className={(wide ? "btn" : "btn small soft") + (done ? " done-add" : "")} aria-label={wide ? undefined : `Add ${p.name} to basket`} onClick={(e) => { const src = e.currentTarget.closest(".card, .product"); if (add(p.id, n)) { fly(src?.querySelector("img")); mark(); } }}><span className="add-was">{wide ? "Add to basket" : "Add"}</span><span className="add-now" aria-hidden={!done}><Icon n="check" s={wide ? 19 : 17} />{wide && "Added"}</span></button>;
 }
 export function Card({ p }: { p: Product }) {
+  const img = useRef<HTMLImageElement>(null), open = link(`/p/${p.id}`, () => carry(img.current));
   return (
     <article className="card">
-      <a className="card-img" {...link(`/p/${p.id}`)} tabIndex={-1} aria-hidden="true"><img src={photo(p.id)} alt="" loading="lazy" decoding="async" /></a>
-      <h3><a {...link(`/p/${p.id}`)}>{p.name}</a></h3>
+      <a className="card-img" {...open} tabIndex={-1} aria-hidden="true"><img ref={img} src={photo(p.id)} alt="" loading="lazy" decoding="async" /></a>
+      <h3><a {...open}>{p.name}</a></h3>
       <div className="card-foot"><b>{money(p.price)}</b><AddButton p={p} /></div>
     </article>
   );
 }
 export function Qty({ pid, qty, name }: { pid: string; qty: number; name: string }) {
   const setQty = useShop((s) => s.setQty);
-  return <div className="qty" role="group" aria-label={`Quantity of ${name}`}><button type="button" onClick={() => setQty(pid, qty - 1)} aria-label={qty === 1 ? `Remove ${name}` : "One less"}><Icon n={qty === 1 ? "trash" : "minus"} s={15} /></button><span aria-live="polite">{qty}</span><button type="button" onClick={() => setQty(pid, qty + 1)} aria-label="One more"><Icon n="plus" s={15} /></button></div>;
+  return <div className="qty" role="group" aria-label={`Quantity of ${name}`}><button type="button" onClick={() => setQty(pid, qty - 1)} aria-label={qty === 1 ? `Remove ${name}` : "One less"}><Icon n={qty === 1 ? "trash" : "minus"} s={15} /></button><span aria-live="polite"><i key={qty}>{qty}</i></span><button type="button" onClick={() => setQty(pid, qty + 1)} aria-label="One more"><Icon n="plus" s={15} /></button></div>;
 }
 export function Totals({ subtotal, how = "standard" }: { subtotal: number; how?: "standard" | "express" }) {
   const fee = deliveryFee(subtotal, how);
@@ -38,7 +39,7 @@ export function Totals({ subtotal, how = "standard" }: { subtotal: number; how?:
 export function Toast() {
   const t = useShop((s) => s.toast), hush = useShop((s) => s.hush), undo = useShop((s) => s.undoLast);
   useEffect(() => { if (!t) return; const id = setTimeout(hush, t.undo ? 6000 : 2600); return () => clearTimeout(id); }, [t, hush]);
-  return <div className="toast-wrap" role="status">{t && <div className="toast" key={t.n}><span>{t.text}</span>{t.undo && <button type="button" onClick={undo}>Undo</button>}</div>}</div>;
+  return <div className="toast-wrap" role="status">{t && <div className="toast" key={t.n}>{t.pid && <img src={photo(t.pid)} alt="" />}<span>{t.text}</span>{t.undo && <button type="button" onClick={undo}>Undo</button>}</div>}</div>;
 }
 /** The product that follows the pointer while dragging. Hidden over the basket, where the real one is shown. */
 export function Ghost() {
